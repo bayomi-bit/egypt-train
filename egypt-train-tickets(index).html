@@ -1,0 +1,3198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NileRail — Book Train Tickets</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=DM+Sans:wght@300;400;500;600&family=Cairo:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --sand: #f5e6c8;
+    --deep-sand: #e8c98a;
+    --terracotta: #c45e2a;
+    --dark-brown: #1a0e05;
+    --midnight: #0d1117;
+    --gold: #d4a839;
+    --gold-light: #f0c85a;
+    --cream: #fdf6e8;
+    --muted: #8a7a65;
+    --white: #ffffff;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--midnight);
+    color: var(--cream);
+    overflow-x: hidden;
+  }
+
+  /* ===== SPLASH SCREEN ===== */
+  #splash {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: var(--dark-brown);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    transition: opacity 0.8s ease, transform 0.8s ease;
+  }
+
+  #splash.hide {
+    opacity: 0;
+    transform: translateY(-100%);
+    pointer-events: none;
+  }
+
+  .splash-bg {
+    position: absolute;
+    inset: 0;
+    background: 
+      radial-gradient(ellipse 80% 60% at 50% 100%, rgba(196,94,42,0.3) 0%, transparent 70%),
+      radial-gradient(ellipse 60% 40% at 20% 20%, rgba(212,168,57,0.15) 0%, transparent 60%);
+  }
+
+  .pyramid-row {
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 0;
+    opacity: 0.12;
+  }
+
+  .pyramid {
+    width: 0;
+    height: 0;
+    border-style: solid;
+  }
+
+  .pyramid-lg {
+    border-width: 0 80px 120px 80px;
+    border-color: transparent transparent var(--gold) transparent;
+    margin: 0 -10px;
+  }
+
+  .pyramid-md {
+    border-width: 0 55px 85px 55px;
+    border-color: transparent transparent var(--deep-sand) transparent;
+    margin: 0 -5px;
+  }
+
+  .pyramid-sm {
+    border-width: 0 35px 55px 35px;
+    border-color: transparent transparent var(--gold-light) transparent;
+  }
+
+  .splash-content {
+    position: relative;
+    text-align: center;
+    z-index: 2;
+  }
+
+  .splash-logo {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(3.5rem, 8vw, 7rem);
+    font-weight: 900;
+    color: var(--sand);
+    line-height: 1;
+    letter-spacing: -2px;
+    animation: fadeUp 1s ease 0.3s both;
+  }
+
+  .splash-logo span {
+    color: var(--gold);
+  }
+
+  .splash-tagline {
+    font-size: 0.9rem;
+    letter-spacing: 0.35em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-top: 1rem;
+    animation: fadeUp 1s ease 0.6s both;
+  }
+
+  .splash-train {
+    margin-top: 3rem;
+    font-size: 3.5rem;
+    animation: trainMove 2s ease 0.8s both;
+  }
+
+  .splash-bar {
+    margin-top: 2.5rem;
+    width: 200px;
+    height: 3px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 2px;
+    overflow: hidden;
+    animation: fadeUp 0.5s ease 1.2s both;
+  }
+
+  .splash-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--gold), var(--terracotta));
+    border-radius: 2px;
+    animation: loadBar 2.2s ease 1.4s both;
+  }
+
+  .splash-enter-btn {
+    margin-top: 2rem;
+    padding: 0.8rem 2.5rem;
+    background: transparent;
+    border: 1px solid var(--gold);
+    color: var(--gold);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.85rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.3s ease;
+    animation: fadeUp 0.5s ease 3.8s both;
+  }
+
+  .splash-enter-btn:hover {
+    background: var(--gold);
+    color: var(--dark-brown);
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(30px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes trainMove {
+    from { opacity: 0; transform: translateX(-120px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  @keyframes loadBar {
+    from { width: 0; }
+    to { width: 100%; }
+  }
+
+  /* ===== NAVBAR ===== */
+  nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 1000;
+    padding: 1.2rem 5%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    transition: all 0.4s ease;
+    background: transparent;
+  }
+
+  nav.scrolled {
+    background: rgba(13,17,23,0.95);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(212,168,57,0.15);
+    padding: 0.9rem 5%;
+  }
+
+  .nav-logo {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.5rem;
+    font-weight: 900;
+    color: var(--sand);
+    text-decoration: none;
+    letter-spacing: -1px;
+  }
+
+  .nav-logo span { color: var(--gold); }
+
+  .nav-links {
+    display: flex;
+    align-items: center;
+    gap: 2.5rem;
+    list-style: none;
+  }
+
+  .nav-links a {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 0.85rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    transition: color 0.3s;
+    font-weight: 500;
+  }
+
+  .nav-links a:hover { color: var(--gold-light); }
+
+  .nav-cta {
+    padding: 0.6rem 1.5rem;
+    background: var(--gold);
+    color: var(--dark-brown) !important;
+    border-radius: 2px;
+    font-weight: 600 !important;
+    letter-spacing: 0.05em !important;
+    transition: background 0.3s !important;
+  }
+
+  .nav-cta:hover { background: var(--gold-light) !important; color: var(--dark-brown) !important; }
+
+  .nav-hamburger {
+    display: none;
+    flex-direction: column;
+    gap: 5px;
+    cursor: pointer;
+    padding: 5px;
+  }
+
+  .nav-hamburger span {
+    width: 24px;
+    height: 2px;
+    background: var(--sand);
+    border-radius: 2px;
+    transition: all 0.3s;
+  }
+
+  /* ===== HERO ===== */
+  #hero {
+    min-height: 100vh;
+    position: relative;
+    display: flex;
+    align-items: center;
+    background: var(--midnight);
+    overflow: hidden;
+  }
+
+  .hero-bg {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 70% 60% at 80% 50%, rgba(196,94,42,0.18) 0%, transparent 60%),
+      radial-gradient(ellipse 50% 40% at 10% 80%, rgba(212,168,57,0.12) 0%, transparent 55%),
+      linear-gradient(180deg, var(--midnight) 0%, #0f1c10 100%);
+  }
+
+  .hero-pattern {
+    position: absolute;
+    right: -5%;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 55%;
+    height: 90%;
+    opacity: 0.06;
+    background-image: repeating-linear-gradient(
+      45deg,
+      var(--gold) 0px, var(--gold) 1px,
+      transparent 1px, transparent 20px
+    ), repeating-linear-gradient(
+      -45deg,
+      var(--gold) 0px, var(--gold) 1px,
+      transparent 1px, transparent 20px
+    );
+  }
+
+  .hero-content {
+    position: relative;
+    z-index: 2;
+    padding: 8rem 5% 4rem;
+    max-width: 100%;
+    width: 100%;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: rgba(212,168,57,0.1);
+    border: 1px solid rgba(212,168,57,0.3);
+    padding: 0.4rem 1rem;
+    border-radius: 100px;
+    font-size: 0.75rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 2rem;
+    animation: fadeUp 1s ease 0.3s both;
+  }
+
+  .hero-title {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(2.8rem, 5.5vw, 5.5rem);
+    font-weight: 900;
+    line-height: 1.05;
+    color: var(--cream);
+    margin-bottom: 1.5rem;
+    animation: fadeUp 1s ease 0.5s both;
+  }
+
+  .hero-title .accent {
+    color: var(--gold);
+    display: block;
+  }
+
+  .hero-subtitle {
+    font-size: 1.05rem;
+    color: var(--muted);
+    line-height: 1.7;
+    max-width: 480px;
+    margin-bottom: 3rem;
+    animation: fadeUp 1s ease 0.7s both;
+    font-weight: 300;
+  }
+
+  .hero-stats {
+    display: flex;
+    gap: 3rem;
+    animation: fadeUp 1s ease 0.9s both;
+  }
+
+  .hero-stat-num {
+    font-family: 'Playfair Display', serif;
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--gold);
+  }
+
+  .hero-stat-label {
+    font-size: 0.78rem;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-top: 0.2rem;
+  }
+
+  /* ===== BOOKING FORM ===== */
+  #booking {
+    background: var(--cream);
+    color: var(--dark-brown);
+    padding: 5rem 5%;
+    position: relative;
+  }
+
+  #booking::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 5px;
+    background: linear-gradient(90deg, var(--gold), var(--terracotta), var(--gold));
+  }
+
+  .booking-header {
+    text-align: center;
+    margin-bottom: 3rem;
+  }
+
+  .section-label {
+    font-size: 0.75rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--terracotta);
+    font-weight: 600;
+    margin-bottom: 1rem;
+  }
+
+  .section-title {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(2rem, 4vw, 3.2rem);
+    font-weight: 900;
+    color: var(--dark-brown);
+    line-height: 1.15;
+  }
+
+  .booking-tabs {
+    display: flex;
+    justify-content: center;
+    gap: 0;
+    margin-bottom: 2.5rem;
+    background: rgba(26,14,5,0.07);
+    border-radius: 4px;
+    padding: 4px;
+    width: fit-content;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .booking-tab {
+    padding: 0.7rem 2rem;
+    border: none;
+    background: transparent;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--muted);
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.25s;
+    letter-spacing: 0.05em;
+  }
+
+  .booking-tab.active {
+    background: var(--terracotta);
+    color: white;
+  }
+
+  .booking-form {
+    background: white;
+    border-radius: 4px;
+    padding: 2.5rem;
+    max-width: 900px;
+    margin: 0 auto;
+    box-shadow: 0 10px 60px rgba(26,14,5,0.1);
+  }
+
+  .form-row {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 1rem;
+    align-items: end;
+    margin-bottom: 1.5rem;
+  }
+
+  .form-row-3 {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .swap-btn {
+    width: 42px;
+    height: 42px;
+    border: 2px solid var(--deep-sand);
+    background: white;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 1.1rem;
+    color: var(--terracotta);
+    transition: all 0.3s;
+    margin-bottom: 4px;
+  }
+
+  .swap-btn:hover {
+    background: var(--terracotta);
+    color: white;
+    border-color: var(--terracotta);
+    transform: rotate(180deg);
+  }
+
+  .form-group label {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.5rem;
+  }
+
+  .form-group select,
+  .form-group input {
+    width: 100%;
+    padding: 0.9rem 1.1rem;
+    border: 1.5px solid #e0d5c5;
+    border-radius: 3px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.95rem;
+    color: var(--dark-brown);
+    background: #fafaf8;
+    transition: border-color 0.25s;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+
+  .form-group select:focus,
+  .form-group input:focus {
+    outline: none;
+    border-color: var(--terracotta);
+    background: white;
+  }
+
+  .select-wrapper {
+    position: relative;
+  }
+
+  .select-wrapper::after {
+    content: '▼';
+    position: absolute;
+    right: 1rem;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 0.6rem;
+    color: var(--muted);
+    pointer-events: none;
+  }
+
+  .search-btn {
+    width: 100%;
+    padding: 1.1rem;
+    background: var(--terracotta);
+    color: white;
+    border: none;
+    border-radius: 3px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    transition: all 0.3s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    margin-top: 0.5rem;
+  }
+
+  .search-btn:hover {
+    background: #a84e22;
+    transform: translateY(-1px);
+    box-shadow: 0 8px 25px rgba(196,94,42,0.35);
+  }
+
+  /* ===== ROUTES ===== */
+  #routes {
+    padding: 6rem 5%;
+    background: var(--midnight);
+  }
+
+  .routes-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-bottom: 3rem;
+  }
+
+  .view-all {
+    color: var(--gold);
+    text-decoration: none;
+    font-size: 0.85rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-weight: 500;
+    transition: color 0.3s;
+  }
+
+  .view-all:hover { color: var(--gold-light); }
+
+  .routes-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 1.5rem;
+  }
+
+  .route-card {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(212,168,57,0.12);
+    border-radius: 4px;
+    padding: 1.8rem;
+    cursor: pointer;
+    transition: all 0.35s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .route-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(212,168,57,0.07) 0%, transparent 60%);
+    opacity: 0;
+    transition: opacity 0.35s;
+  }
+
+  .route-card:hover {
+    border-color: rgba(212,168,57,0.4);
+    transform: translateY(-4px);
+    box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+  }
+
+  .route-card:hover::before { opacity: 1; }
+
+  .route-cities {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    margin-bottom: 1.2rem;
+  }
+
+  .route-city {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--cream);
+  }
+
+  .route-arrow {
+    color: var(--gold);
+    font-size: 1rem;
+    flex-shrink: 0;
+  }
+
+  .route-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .route-duration {
+    font-size: 0.8rem;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+
+  .route-price {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--gold);
+  }
+
+  .route-price span {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.75rem;
+    color: var(--muted);
+    font-weight: 400;
+  }
+
+  .route-badge {
+    display: inline-block;
+    background: rgba(196,94,42,0.15);
+    color: var(--terracotta);
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 0.2rem 0.6rem;
+    border-radius: 100px;
+    margin-bottom: 0.8rem;
+    border: 1px solid rgba(196,94,42,0.25);
+  }
+
+  /* ===== FEATURES ===== */
+  #features {
+    padding: 6rem 5%;
+    background: #0a0f14;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 2rem;
+    margin-top: 3.5rem;
+  }
+
+  .feature-card {
+    text-align: center;
+    padding: 2.5rem 1.5rem;
+  }
+
+  .feature-icon {
+    font-size: 2.8rem;
+    margin-bottom: 1.5rem;
+    display: block;
+  }
+
+  .feature-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--cream);
+    margin-bottom: 0.8rem;
+  }
+
+  .feature-desc {
+    font-size: 0.88rem;
+    color: var(--muted);
+    line-height: 1.7;
+  }
+
+  /* ===== TRAINS ===== */
+  #trains {
+    padding: 6rem 5%;
+    background: var(--cream);
+    color: var(--dark-brown);
+  }
+
+  .trains-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 2rem;
+    margin-top: 3rem;
+  }
+
+  .train-card {
+    border: 1px solid #e0d5c5;
+    border-radius: 4px;
+    overflow: hidden;
+    transition: all 0.3s;
+    background: white;
+  }
+
+  .train-card:hover {
+    box-shadow: 0 15px 45px rgba(26,14,5,0.12);
+    transform: translateY(-3px);
+  }
+
+  .train-img {
+    height: 160px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 5rem;
+    background: linear-gradient(135deg, #1a0e05, #2d1a0a);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .train-img::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 40px;
+    background: linear-gradient(transparent, rgba(212,168,57,0.1));
+  }
+
+  .train-body {
+    padding: 1.5rem;
+  }
+
+  .train-name {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: var(--dark-brown);
+    margin-bottom: 0.4rem;
+  }
+
+  .train-desc {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-bottom: 1rem;
+    line-height: 1.6;
+  }
+
+  .train-features {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .train-tag {
+    background: rgba(212,168,57,0.1);
+    color: #8a6010;
+    font-size: 0.72rem;
+    padding: 0.25rem 0.7rem;
+    border-radius: 100px;
+    font-weight: 500;
+  }
+
+  /* ===== FOOTER ===== */
+  footer {
+    background: var(--dark-brown);
+    padding: 4rem 5% 2rem;
+    border-top: 1px solid rgba(212,168,57,0.15);
+  }
+
+  .footer-grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr 1fr;
+    gap: 3rem;
+    margin-bottom: 3rem;
+  }
+
+  .footer-brand-logo {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.8rem;
+    font-weight: 900;
+    color: var(--sand);
+    margin-bottom: 1rem;
+  }
+
+  .footer-brand-logo span { color: var(--gold); }
+
+  .footer-desc {
+    font-size: 0.85rem;
+    color: var(--muted);
+    line-height: 1.7;
+    max-width: 280px;
+  }
+
+  .footer-heading {
+    font-size: 0.75rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--gold);
+    font-weight: 600;
+    margin-bottom: 1.2rem;
+  }
+
+  .footer-links {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+  }
+
+  .footer-links a {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 0.85rem;
+    transition: color 0.3s;
+  }
+
+  .footer-links a:hover { color: var(--cream); }
+
+  .footer-bottom {
+    border-top: 1px solid rgba(255,255,255,0.06);
+    padding-top: 2rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+
+  .footer-social {
+    display: flex;
+    gap: 1rem;
+  }
+
+  .social-btn {
+    width: 36px;
+    height: 36px;
+    border: 1px solid rgba(212,168,57,0.25);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 0.9rem;
+    transition: all 0.3s;
+  }
+
+  .social-btn:hover {
+    border-color: var(--gold);
+    color: var(--gold);
+    background: rgba(212,168,57,0.1);
+  }
+
+  /* ===== RESULTS PANEL ===== */
+  #results-panel {
+    display: none;
+    background: white;
+    border-radius: 4px;
+    max-width: 900px;
+    margin: 2rem auto 0;
+    box-shadow: 0 10px 60px rgba(26,14,5,0.1);
+    overflow: hidden;
+  }
+
+  #results-panel.show { display: block; }
+
+  .results-header {
+    padding: 1.2rem 2rem;
+    background: var(--dark-brown);
+    color: var(--cream);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .results-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.1rem;
+    font-weight: 700;
+  }
+
+  .results-count {
+    font-size: 0.8rem;
+    color: var(--gold);
+  }
+
+  .result-item {
+    padding: 1.5rem 2rem;
+    border-bottom: 1px solid #f0e8d8;
+    display: grid;
+    grid-template-columns: 1fr auto auto auto;
+    gap: 2rem;
+    align-items: center;
+    transition: background 0.2s;
+  }
+
+  .result-item:last-child { border-bottom: none; }
+  .result-item:hover { background: #faf8f4; }
+
+  .result-time {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--dark-brown);
+  }
+
+  .result-duration {
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin-top: 0.2rem;
+  }
+
+  .result-class {
+    font-size: 0.8rem;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  .result-class strong {
+    display: block;
+    color: var(--dark-brown);
+    font-size: 0.9rem;
+    margin-bottom: 0.2rem;
+  }
+
+  .result-price-block {
+    text-align: right;
+  }
+
+  .result-price {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--terracotta);
+  }
+
+  .result-price-label {
+    font-size: 0.72rem;
+    color: var(--muted);
+  }
+
+  .book-now-btn {
+    padding: 0.65rem 1.5rem;
+    background: var(--terracotta);
+    color: white;
+    border: none;
+    border-radius: 2px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.25s;
+    letter-spacing: 0.05em;
+  }
+
+  .book-now-btn:hover {
+    background: #a84e22;
+  }
+
+  /* ===== MOBILE NAV MENU ===== */
+  .mobile-menu {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(13,17,23,0.98);
+    z-index: 999;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2rem;
+  }
+
+  .mobile-menu.open { display: flex; }
+
+  .mobile-menu a {
+    color: var(--cream);
+    text-decoration: none;
+    font-family: 'Playfair Display', serif;
+    font-size: 2rem;
+    font-weight: 700;
+    transition: color 0.3s;
+  }
+
+  .mobile-menu a:hover { color: var(--gold); }
+
+  .mobile-close {
+    position: absolute;
+    top: 1.5rem; right: 1.5rem;
+    background: none;
+    border: none;
+    color: var(--cream);
+    font-size: 1.8rem;
+    cursor: pointer;
+  }
+
+  /* ===== RESPONSIVE ===== */
+  @media (max-width: 768px) {
+    .nav-links { display: none; }
+    .nav-hamburger { display: flex; }
+
+    .form-row {
+      grid-template-columns: 1fr;
+    }
+
+    .swap-btn { transform: rotate(90deg); width: 100%; border-radius: 3px; }
+    .swap-btn:hover { transform: rotate(270deg); }
+
+    .form-row-3 {
+      grid-template-columns: 1fr;
+    }
+
+    .footer-grid {
+      grid-template-columns: 1fr 1fr;
+      gap: 2rem;
+    }
+
+    .result-item {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .routes-header { flex-direction: column; align-items: flex-start; gap: 1rem; }
+  }
+
+  @media (max-width: 480px) {
+    .footer-grid { grid-template-columns: 1fr; }
+    .hero-stats { flex-direction: column; gap: 1.5rem; }
+    .result-item { grid-template-columns: 1fr; }
+  }
+
+  /* ===== PAYMENT MODAL ===== */
+  #payment-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 5000;
+    background: rgba(13,17,23,0.85);
+    backdrop-filter: blur(6px);
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+  }
+
+  #payment-overlay.open {
+    display: flex;
+    animation: overlayIn 0.3s ease;
+  }
+
+  @keyframes overlayIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  .payment-modal {
+    background: var(--cream);
+    color: var(--dark-brown);
+    border-radius: 6px;
+    width: 100%;
+    max-width: 560px;
+    max-height: 92vh;
+    overflow-y: auto;
+    animation: modalSlideUp 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    position: relative;
+  }
+
+  @keyframes modalSlideUp {
+    from { opacity: 0; transform: translateY(40px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .modal-close {
+    position: absolute;
+    top: 1rem; right: 1.2rem;
+    background: none;
+    border: none;
+    font-size: 1.4rem;
+    color: var(--muted);
+    cursor: pointer;
+    line-height: 1;
+    transition: color 0.2s;
+    z-index: 1;
+  }
+
+  .modal-close:hover { color: var(--dark-brown); }
+
+  /* Steps indicator */
+  .modal-steps {
+    display: flex;
+    border-bottom: 1px solid #e8dece;
+  }
+
+  .modal-step {
+    flex: 1;
+    text-align: center;
+    padding: 1rem 0.5rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 3px solid transparent;
+    transition: all 0.3s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.3rem;
+  }
+
+  .modal-step .step-num {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: #e8dece;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+    font-weight: 700;
+    transition: all 0.3s;
+  }
+
+  .modal-step.active {
+    color: var(--terracotta);
+    border-bottom-color: var(--terracotta);
+  }
+
+  .modal-step.active .step-num {
+    background: var(--terracotta);
+    color: white;
+  }
+
+  .modal-step.done {
+    color: #4caf50;
+    border-bottom-color: #4caf50;
+  }
+
+  .modal-step.done .step-num {
+    background: #4caf50;
+    color: white;
+  }
+
+  /* Step panels */
+  .step-panel { display: none; padding: 2rem; }
+  .step-panel.active { display: block; animation: fadeUp 0.3s ease; }
+
+  /* Trip summary */
+  .trip-summary {
+    background: var(--dark-brown);
+    color: var(--cream);
+    border-radius: 4px;
+    padding: 1.3rem 1.5rem;
+    margin-bottom: 1.8rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .trip-route {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.1rem;
+    font-weight: 700;
+  }
+
+  .trip-meta {
+    font-size: 0.78rem;
+    color: rgba(253,246,232,0.6);
+    margin-top: 0.3rem;
+  }
+
+  .trip-price {
+    text-align: right;
+  }
+
+  .trip-price-amount {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--gold);
+  }
+
+  .trip-price-label {
+    font-size: 0.7rem;
+    color: rgba(253,246,232,0.5);
+  }
+
+  /* Passenger form */
+  .p-section-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--dark-brown);
+    margin-bottom: 1.2rem;
+  }
+
+  .p-form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin-bottom: 1rem;
+  }
+
+  .p-form-row.full { grid-template-columns: 1fr; }
+
+  .p-form-group label {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.4rem;
+  }
+
+  .p-form-group input,
+  .p-form-group select {
+    width: 100%;
+    padding: 0.75rem 1rem;
+    border: 1.5px solid #e0d5c5;
+    border-radius: 3px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem;
+    color: var(--dark-brown);
+    background: white;
+    transition: border-color 0.25s;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+
+  .p-form-group input:focus,
+  .p-form-group select:focus {
+    outline: none;
+    border-color: var(--terracotta);
+  }
+
+  .p-form-group input.error {
+    border-color: #e53935;
+  }
+
+  .field-error {
+    font-size: 0.7rem;
+    color: #e53935;
+    margin-top: 0.3rem;
+    display: none;
+  }
+
+  .field-error.show { display: block; }
+
+  /* Seat selector */
+  .seat-legend {
+    display: flex;
+    gap: 1.5rem;
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .seat-legend-item {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+
+  .seat-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    border: 1.5px solid currentColor;
+  }
+
+  .seat-dot.available { background: white; border-color: #c5b89a; color: #c5b89a; }
+  .seat-dot.selected { background: var(--terracotta); border-color: var(--terracotta); color: var(--terracotta); }
+  .seat-dot.taken { background: #e8dece; border-color: #e8dece; color: #e8dece; }
+
+  .seat-grid {
+    background: white;
+    border-radius: 4px;
+    padding: 1.2rem;
+    border: 1px solid #e0d5c5;
+    margin-bottom: 0.8rem;
+  }
+
+  .seat-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .seat-row-num {
+    font-size: 0.65rem;
+    color: var(--muted);
+    width: 16px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  .seat-aisle { width: 20px; flex-shrink: 0; }
+
+  .seat {
+    width: 30px;
+    height: 28px;
+    border-radius: 4px 4px 2px 2px;
+    border: 1.5px solid #c5b89a;
+    background: white;
+    cursor: pointer;
+    font-size: 0.6rem;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    flex-shrink: 0;
+    position: relative;
+  }
+
+  .seat::before {
+    content: '';
+    position: absolute;
+    bottom: -4px;
+    left: 3px; right: 3px;
+    height: 4px;
+    background: inherit;
+    border: inherit;
+    border-top: none;
+    border-radius: 0 0 3px 3px;
+  }
+
+  .seat:hover:not(.taken) {
+    border-color: var(--terracotta);
+    background: rgba(196,94,42,0.08);
+  }
+
+  .seat.selected {
+    background: var(--terracotta);
+    border-color: var(--terracotta);
+    color: white;
+  }
+
+  .seat.taken {
+    background: #e8dece;
+    border-color: #e8dece;
+    cursor: not-allowed;
+    color: #c5b89a;
+  }
+
+  .selected-seat-info {
+    font-size: 0.8rem;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  .selected-seat-info strong { color: var(--terracotta); }
+
+  /* Payment */
+  .payment-methods {
+    display: flex;
+    gap: 0.8rem;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+  }
+
+  .pay-method {
+    flex: 1;
+    min-width: 100px;
+    padding: 0.9rem 0.7rem;
+    border: 2px solid #e0d5c5;
+    border-radius: 3px;
+    background: white;
+    cursor: pointer;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--muted);
+    font-weight: 600;
+    transition: all 0.25s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .pay-method .pm-icon { font-size: 1.4rem; }
+
+  .pay-method.selected {
+    border-color: var(--terracotta);
+    background: rgba(196,94,42,0.05);
+    color: var(--terracotta);
+  }
+
+  /* Card input with icons */
+  .card-field-wrap {
+    position: relative;
+  }
+
+  .card-field-wrap .card-icon {
+    position: absolute;
+    right: 1rem;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 1.2rem;
+    pointer-events: none;
+  }
+
+  .card-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin-bottom: 1rem;
+  }
+
+  /* Order summary */
+  .order-line {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.6rem 0;
+    font-size: 0.88rem;
+    border-bottom: 1px solid #f0e8d8;
+  }
+
+  .order-line:last-child { border-bottom: none; }
+
+  .order-line.total {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.1rem;
+    font-weight: 700;
+    padding-top: 0.8rem;
+    color: var(--terracotta);
+  }
+
+  .order-summary-box {
+    background: white;
+    border: 1px solid #e8dece;
+    border-radius: 4px;
+    padding: 1.2rem 1.4rem;
+    margin-bottom: 1.5rem;
+  }
+
+  /* Modal footer nav */
+  .modal-footer {
+    padding: 1.2rem 2rem;
+    border-top: 1px solid #e8dece;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .modal-back-btn {
+    padding: 0.7rem 1.5rem;
+    background: transparent;
+    border: 1.5px solid #e0d5c5;
+    color: var(--muted);
+    border-radius: 3px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.25s;
+  }
+
+  .modal-back-btn:hover { border-color: var(--dark-brown); color: var(--dark-brown); }
+
+  .modal-next-btn {
+    padding: 0.75rem 2rem;
+    background: var(--terracotta);
+    color: white;
+    border: none;
+    border-radius: 3px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .modal-next-btn:hover {
+    background: #a84e22;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px rgba(196,94,42,0.3);
+  }
+
+  .modal-next-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+  }
+
+  /* Success screen */
+  .success-screen {
+    padding: 3rem 2rem;
+    text-align: center;
+  }
+
+  .success-icon {
+    font-size: 4rem;
+    display: block;
+    margin-bottom: 1.2rem;
+    animation: popIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  @keyframes popIn {
+    from { transform: scale(0) rotate(-20deg); }
+    to { transform: scale(1) rotate(0deg); }
+  }
+
+  .success-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.8rem;
+    font-weight: 900;
+    color: var(--dark-brown);
+    margin-bottom: 0.6rem;
+  }
+
+  .success-subtitle {
+    font-size: 0.9rem;
+    color: var(--muted);
+    margin-bottom: 2rem;
+    line-height: 1.6;
+  }
+
+  .ticket-card {
+    background: var(--dark-brown);
+    color: var(--cream);
+    border-radius: 6px;
+    padding: 1.8rem;
+    margin: 0 auto 2rem;
+    max-width: 400px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .ticket-card::before {
+    content: '';
+    position: absolute;
+    left: -10px; right: -10px;
+    bottom: 70px;
+    height: 1px;
+    background: repeating-linear-gradient(90deg, transparent, transparent 8px, rgba(212,168,57,0.3) 8px, rgba(212,168,57,0.3) 16px);
+  }
+
+  .ticket-card::after {
+    content: '';
+    position: absolute;
+    left: -12px;
+    bottom: 62px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--cream);
+  }
+
+  /* Can't easily do right side with a single ::after, use box-shadow trick */
+  .ticket-notch-r {
+    position: absolute;
+    right: -12px;
+    bottom: 62px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--cream);
+  }
+
+  .ticket-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 1.5rem;
+  }
+
+  .ticket-logo {
+    font-family: 'Playfair Display', serif;
+    font-size: 1rem;
+    font-weight: 900;
+    color: var(--gold);
+  }
+
+  .ticket-ref {
+    font-size: 0.7rem;
+    color: var(--muted);
+    text-align: right;
+  }
+
+  .ticket-ref strong { display: block; color: var(--gold); font-size: 0.85rem; letter-spacing: 0.1em; }
+
+  .ticket-journey {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1.2rem;
+  }
+
+  .ticket-city {
+    flex: 1;
+  }
+
+  .ticket-city-name {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.1rem;
+    font-weight: 700;
+  }
+
+  .ticket-city-time {
+    font-size: 0.75rem;
+    color: rgba(253,246,232,0.55);
+    margin-top: 0.2rem;
+  }
+
+  .ticket-mid {
+    text-align: center;
+    color: var(--gold);
+    font-size: 1.2rem;
+  }
+
+  .ticket-city.right { text-align: right; }
+
+  .ticket-details-row {
+    display: flex;
+    gap: 1.5rem;
+    margin-bottom: 1rem;
+  }
+
+  .ticket-detail {
+    flex: 1;
+  }
+
+  .ticket-detail-label {
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: rgba(253,246,232,0.45);
+    margin-bottom: 0.2rem;
+  }
+
+  .ticket-detail-value {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--cream);
+  }
+
+  .ticket-barcode {
+    padding-top: 1rem;
+    text-align: center;
+  }
+
+  .barcode-bars {
+    display: flex;
+    justify-content: center;
+    gap: 2px;
+    margin-bottom: 0.5rem;
+  }
+
+  .barcode-bars span {
+    display: block;
+    height: 40px;
+    background: var(--gold);
+    border-radius: 1px;
+  }
+
+  .barcode-number {
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    color: rgba(253,246,232,0.4);
+  }
+
+  .success-btns {
+    display: flex;
+    gap: 1rem;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .success-btn-primary {
+    padding: 0.8rem 2rem;
+    background: var(--terracotta);
+    color: white;
+    border: none;
+    border-radius: 3px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.25s;
+  }
+
+  .success-btn-primary:hover { background: #a84e22; }
+
+  .success-btn-outline {
+    padding: 0.8rem 2rem;
+    background: transparent;
+    border: 1.5px solid #e0d5c5;
+    color: var(--muted);
+    border-radius: 3px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.25s;
+  }
+
+  .success-btn-outline:hover { border-color: var(--dark-brown); color: var(--dark-brown); }
+
+  /* Spinner */
+  .spinner {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    border: 2px solid rgba(255,255,255,0.4);
+    border-top-color: white;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @media (max-width: 500px) {
+    .p-form-row { grid-template-columns: 1fr; }
+    .card-row { grid-template-columns: 1fr; }
+    .payment-methods { flex-direction: column; }
+    .pay-method { flex-direction: row; justify-content: center; }
+  }
+
+  /* ===== LANGUAGE TOGGLE ===== */
+  .lang-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.45rem 1rem;
+    border: 1.5px solid rgba(212,168,57,0.5);
+    background: transparent;
+    color: var(--gold);
+    border-radius: 100px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s;
+    white-space: nowrap;
+    margin-right: 0.5rem;
+  }
+  .lang-toggle:hover {
+    background: rgba(212,168,57,0.15);
+    border-color: var(--gold);
+  }
+  .lang-flag { font-size: 1rem; line-height: 1; }
+
+  /* RTL */
+  html[dir=rtl] body { font-family: 'Cairo', sans-serif; }
+  html[dir=rtl] nav { flex-direction: row-reverse; }
+  html[dir=rtl] .lang-toggle { margin-right: 0; margin-left: 0.5rem; }
+  html[dir=rtl] .nav-links { flex-direction: row-reverse; }
+
+  html[dir=rtl] .hero-content { text-align: right; }
+  html[dir=rtl] .hero-stats { flex-direction: row-reverse; }
+  html[dir=rtl] .booking-header { text-align: center; }
+  html[dir=rtl] .section-label { text-align: right; }
+  html[dir=rtl] .section-title { text-align: right; }
+  html[dir=rtl] .booking-form, html[dir=rtl] .form-row,
+  html[dir=rtl] .form-row-3, html[dir=rtl] .form-group { direction: rtl; }
+  html[dir=rtl] .swap-btn { transform: rotate(180deg); }
+  html[dir=rtl] .swap-btn:hover { transform: rotate(0deg); }
+  html[dir=rtl] .routes-header { flex-direction: row-reverse; }
+  html[dir=rtl] .route-card { text-align: right; }
+  html[dir=rtl] .route-cities { flex-direction: row-reverse; }
+  html[dir=rtl] .route-meta { flex-direction: row-reverse; }
+  html[dir=rtl] .footer-grid, html[dir=rtl] .footer-links,
+  html[dir=rtl] .footer-bottom { direction: rtl; }
+  html[dir=rtl] .footer-links { text-align: right; }
+  html[dir=rtl] .result-item, html[dir=rtl] .results-header { direction: rtl; }
+  html[dir=rtl] .result-price-block { text-align: left; }
+  html[dir=rtl] .trip-summary { flex-direction: row-reverse; }
+  html[dir=rtl] .trip-price { text-align: left; }
+  html[dir=rtl] .p-form-row, html[dir=rtl] .card-row,
+  html[dir=rtl] .p-form-group { direction: rtl; }
+  html[dir=rtl] .order-line { flex-direction: row-reverse; }
+  html[dir=rtl] .modal-footer { flex-direction: row-reverse; }
+  html[dir=rtl] .modal-steps { direction: rtl; }
+  html[dir=rtl] .payment-methods { direction: rtl; }
+  html[dir=rtl] .seat-legend { flex-direction: row-reverse; }
+  html[dir=rtl] .features-grid, html[dir=rtl] .trains-grid { direction: rtl; }
+  html[dir=rtl] .feature-card { direction: rtl; }
+  html[dir=rtl] .train-body, html[dir=rtl] .train-features { direction: rtl; }
+  html[dir=rtl] .booking-tabs { direction: rtl; }
+  html[dir=rtl] .mobile-menu { direction: rtl; }
+  html[dir=rtl] .nav-hamburger { order: -1; }
+  html[dir=rtl] .hero-badge { direction: rtl; }
+  html[dir=rtl] .modal-close { left: 1.2rem; right: auto; }
+  html[dir=rtl] .footer-bottom { flex-direction: row-reverse; }
+</style>
+</head>
+<body>
+
+<!-- SPLASH -->
+<div id="splash">
+  <div class="splash-bg"></div>
+  <div class="pyramid-row">
+    <div class="pyramid pyramid-sm"></div>
+    <div class="pyramid pyramid-md"></div>
+    <div class="pyramid pyramid-lg"></div>
+    <div class="pyramid pyramid-md"></div>
+    <div class="pyramid pyramid-sm"></div>
+  </div>
+  <div class="splash-content">
+    <div class="splash-logo">Nile<span>Rail</span></div>
+    <div class="splash-tagline">Journey Through the Land of the Pharaohs</div>
+    <div class="splash-train">🚂</div>
+    <div class="splash-bar"><div class="splash-bar-fill"></div></div>
+    <button class="splash-enter-btn" onclick="enterSite()">Begin Your Journey</button>
+  </div>
+</div>
+
+<!-- MOBILE MENU -->
+<div class="mobile-menu" id="mobileMenu">
+  <button class="mobile-close" onclick="closeMobileMenu()">✕</button>
+  <a href="#booking" onclick="closeMobileMenu()" data-i18n="nav_book">احجز تذاكر</a>
+  <a href="#routes" onclick="closeMobileMenu()" data-i18n="nav_routes">الخطوط</a>
+  <a href="#trains" onclick="closeMobileMenu()" data-i18n="nav_trains">القطارات</a>
+  <a href="#features" onclick="closeMobileMenu()" data-i18n="nav_services">الخدمات</a>
+  <a href="#" class="nav-cta" style="font-family:'DM Sans',sans-serif;font-size:1rem;padding:0.8rem 2rem;border-radius:2px;" data-i18n="nav_signin">Sign In</a>
+</div>
+
+<!-- NAV -->
+<nav id="navbar">
+  <a href="#" class="nav-logo">Nile<span>Rail</span></a>
+  <ul class="nav-links">
+    <li><a href="#booking" data-i18n="nav_book">Book Tickets</a></li>
+    <li><a href="#routes" data-i18n="nav_routes">Routes</a></li>
+    <li><a href="#trains" data-i18n="nav_trains">Trains</a></li>
+    <li><a href="#features" data-i18n="nav_services">Services</a></li>
+    <li><a href="#" class="nav-cta" data-i18n="nav_signin">Sign In</a></li>
+  </ul>
+  <button class="lang-toggle" id="lang-btn" onclick="toggleLang()">
+    <span class="lang-flag">&#127466;&#127468;</span>
+    <span id="lang-label">&#1593;&#1585;&#1576;&#1610;</span>
+  </button>
+  <div class="nav-hamburger" onclick="openMobileMenu()">
+    <span></span><span></span><span></span>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section id="hero">
+  <div class="hero-bg"></div>
+  <div class="hero-pattern"></div>
+  <div class="hero-content">
+    <div class="hero-badge" data-i18n="hero_badge">🚆 Egypt's Premier Rail Network</div>
+    <h1 class="hero-title"><span data-i18n="hero_title">Travel Egypt</span><span class="accent" data-i18n="hero_title_accent"> by Rail</span></h1>
+    <p class="hero-subtitle" data-i18n="hero_sub">From the Mediterranean shores of Alexandria to the ancient wonders of Luxor and Aswan — discover Egypt's most iconic destinations in comfort and style.</p>
+    <div class="hero-stats">
+      <div>
+        <div class="hero-stat-num">60+</div>
+        <div class="hero-stat-label" data-i18n="stat_dest">Destinations</div>
+      </div>
+      <div>
+        <div class="hero-stat-num">5,000</div>
+        <div class="hero-stat-label" data-i18n="stat_km">km of Track</div>
+      </div>
+      <div>
+        <div class="hero-stat-num">300+</div>
+        <div class="hero-stat-label" data-i18n="stat_trains">Daily Trains</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- BOOKING -->
+<section id="booking">
+  <div class="booking-header">
+    <div class="section-label" data-i18n="book_label">Book Your Trip</div>
+    <h2 class="section-title" data-i18n="book_title">Find Your Train</h2>
+  </div>
+
+  <div class="booking-tabs">
+    <button class="booking-tab active" onclick="setTab(this, 'one-way')" data-i18n="tab_oneway">One Way</button>
+    <button class="booking-tab" onclick="setTab(this, 'return')" data-i18n="tab_return">Return</button>
+    <button class="booking-tab" onclick="setTab(this, 'multi')" data-i18n="tab_multi">Multi-City</button>
+  </div>
+
+  <div class="booking-form">
+    <div class="form-row">
+      <div class="form-group">
+        <label data-i18n="lbl_from">From</label>
+        <div class="select-wrapper">
+          <select id="from-station">
+            <option value="">Select departure station</option>
+            <option>Cairo (Ramses)</option>
+            <option>Cairo (Giza)</option>
+            <option>Alexandria</option>
+            <option>Luxor</option>
+            <option>Aswan</option>
+            <option>Hurghada</option>
+            <option>Suez</option>
+            <option>Mansoura</option>
+            <option>Tanta</option>
+            <option>Port Said</option>
+            <option>Ismailia</option>
+            <option>Minya</option>
+            <option>Asyut</option>
+            <option>Sohag</option>
+            <option>Qena</option>
+          </select>
+        </div>
+      </div>
+      <button class="swap-btn" onclick="swapStations()" title="Swap stations">⇄</button>
+      <div class="form-group">
+        <label data-i18n="lbl_to">To</label>
+        <div class="select-wrapper">
+          <select id="to-station">
+            <option value="">Select arrival station</option>
+            <option>Cairo (Ramses)</option>
+            <option>Cairo (Giza)</option>
+            <option>Alexandria</option>
+            <option>Luxor</option>
+            <option>Aswan</option>
+            <option>Hurghada</option>
+            <option>Suez</option>
+            <option>Mansoura</option>
+            <option>Tanta</option>
+            <option>Port Said</option>
+            <option>Ismailia</option>
+            <option>Minya</option>
+            <option>Asyut</option>
+            <option>Sohag</option>
+            <option>Qena</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-row-3">
+      <div class="form-group">
+        <label data-i18n="lbl_dep">Departure Date</label>
+        <input type="date" id="dep-date">
+      </div>
+      <div class="form-group" id="return-date-group" style="display:none;">
+        <label data-i18n="lbl_ret">Return Date</label>
+        <input type="date" id="ret-date">
+      </div>
+      <div class="form-group">
+        <label data-i18n="lbl_pax">Passengers</label>
+        <div class="select-wrapper">
+          <select id="passengers">
+            <option data-i18n="pax_1a">1 Adult</option>
+            <option data-i18n="pax_2a">2 Adults</option>
+            <option data-i18n="pax_3a">3 Adults</option>
+            <option data-i18n="pax_4a">4 Adults</option>
+            <option data-i18n="pax_1a1c">1 Adult, 1 Child</option>
+            <option data-i18n="pax_2a2c">2 Adults, 2 Children</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label data-i18n="lbl_class">Class</label>
+        <div class="select-wrapper">
+          <select id="train-class">
+            <option data-i18n="cls_1">First Class (AC)</option>
+            <option data-i18n="cls_2">Second Class (AC)</option>
+            <option data-i18n="cls_3">Third Class</option>
+            <option data-i18n="cls_sl">Sleeper</option>
+            <option data-i18n="cls_vip">VIP Cabin</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <button class="search-btn" onclick="searchTrains()" id="search-btn-el">
+      🔍 Search Available Trains
+    </button>
+  </div>
+
+  <!-- Results -->
+  <div id="results-panel">
+    <div class="results-header">
+      <div class="results-title" id="results-route-title">Available Trains</div>
+      <div class="results-count" id="results-count">4 trains found</div>
+    </div>
+    <div id="results-list"></div>
+  </div>
+</section>
+
+<!-- POPULAR ROUTES -->
+<section id="routes">
+  <div class="routes-header">
+    <div>
+      <div class="section-label" style="color:var(--gold)" data-i18n="routes_label">Popular Routes</div>
+      <h2 class="section-title" style="color:var(--cream)" data-i18n="routes_title">Frequently Traveled</h2>
+    </div>
+    <a href="#booking" class="view-all" data-i18n="view_all">Book a Route →</a>
+  </div>
+
+  <div class="routes-grid">
+    <div class="route-card">
+      <div class="route-badge" data-i18n="badge_pop">Most Popular</div>
+      <div class="route-cities">
+        <span class="route-city">Cairo</span>
+        <span class="route-arrow">→</span>
+        <span class="route-city">Alexandria</span>
+      </div>
+      <div class="route-meta">
+        <div class="route-duration" data-i18n="dur_alex">🕐 2h 15m · 12 daily trains</div>
+        <div class="route-price">EGP 95 <span data-i18n="from_word">from</span></div>
+      </div>
+    </div>
+
+    <div class="route-card">
+      <div class="route-badge" data-i18n="badge_scenic">Scenic</div>
+      <div class="route-cities">
+        <span class="route-city">Cairo</span>
+        <span class="route-arrow">→</span>
+        <span class="route-city">Luxor</span>
+      </div>
+      <div class="route-meta">
+        <div class="route-duration" data-i18n="dur_luxor">🕐 9h 30m · 8 daily trains</div>
+        <div class="route-price">EGP 250 <span data-i18n="from_word">from</span></div>
+      </div>
+    </div>
+
+    <div class="route-card">
+      <div class="route-badge" data-i18n="badge_sleeper">Sleeper</div>
+      <div class="route-cities">
+        <span class="route-city">Cairo</span>
+        <span class="route-arrow">→</span>
+        <span class="route-city">Aswan</span>
+      </div>
+      <div class="route-meta">
+        <div class="route-duration" data-i18n="dur_aswan">🕐 13h · 4 sleeper trains</div>
+        <div class="route-price">EGP 380 <span data-i18n="from_word">from</span></div>
+      </div>
+    </div>
+
+    <div class="route-card">
+      <div class="route-cities">
+        <span class="route-city">Luxor</span>
+        <span class="route-arrow">→</span>
+        <span class="route-city">Aswan</span>
+      </div>
+      <div class="route-meta">
+        <div class="route-duration" data-i18n="dur_la">🕐 3h 30m · 6 daily trains</div>
+        <div class="route-price">EGP 75 <span data-i18n="from_word">from</span></div>
+      </div>
+    </div>
+
+    <div class="route-card">
+      <div class="route-cities">
+        <span class="route-city">Cairo</span>
+        <span class="route-arrow">→</span>
+        <span class="route-city">Mansoura</span>
+      </div>
+      <div class="route-meta">
+        <div class="route-duration" data-i18n="dur_mans">🕐 2h · 10 daily trains</div>
+        <div class="route-price">EGP 55 <span data-i18n="from_word">from</span></div>
+      </div>
+    </div>
+
+    <div class="route-card">
+      <div class="route-badge" data-i18n="badge_express">Express</div>
+      <div class="route-cities">
+        <span class="route-city">Cairo</span>
+        <span class="route-arrow">→</span>
+        <span class="route-city">Asyut</span>
+      </div>
+      <div class="route-meta">
+        <div class="route-duration" data-i18n="dur_asyut">🕐 5h · 6 daily trains</div>
+        <div class="route-price">EGP 140 <span data-i18n="from_word">from</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section id="features">
+  <div style="text-align:center;">
+    <div class="section-label" style="color:var(--gold)" data-i18n="feat_label">Why NileRail</div>
+    <h2 class="section-title" style="color:var(--cream)" data-i18n="feat_title">Travel with Confidence</h2>
+  </div>
+  <div class="features-grid">
+    <div class="feature-card">
+      <span class="feature-icon">🎟️</span>
+      <div class="feature-title" data-i18n="feat1_title">Instant E-Tickets</div>
+      <p class="feature-desc" data-i18n="feat1_desc">Book online and receive your digital ticket instantly. No printing required — just scan and board.</p>
+    </div>
+    <div class="feature-card">
+      <span class="feature-icon">💺</span>
+      <div class="feature-title" data-i18n="feat2_title">Seat Selection</div>
+      <p class="feature-desc" data-i18n="feat2_desc">Choose your preferred seat with our interactive seat map. Window, aisle, or family compartments available.</p>
+    </div>
+    <div class="feature-card">
+      <span class="feature-icon">🔄</span>
+      <div class="feature-title" data-i18n="feat3_title">Flexible Changes</div>
+      <p class="feature-desc" data-i18n="feat3_desc">Modify or cancel your booking up to 2 hours before departure. Full refunds on eligible tickets.</p>
+    </div>
+    <div class="feature-card">
+      <span class="feature-icon">🌙</span>
+      <div class="feature-title" data-i18n="feat4_title">Sleeper Services</div>
+      <p class="feature-desc" data-i18n="feat4_desc">Arrive refreshed with our luxury overnight sleeper cabins on select long-distance routes.</p>
+    </div>
+    <div class="feature-card">
+      <span class="feature-icon">🍽️</span>
+      <div class="feature-title" data-i18n="feat5_title">Dining On Board</div>
+      <p class="feature-desc" data-i18n="feat5_desc">Enjoy traditional Egyptian meals and refreshments in our first-class dining cars.</p>
+    </div>
+    <div class="feature-card">
+      <span class="feature-icon">📱</span>
+      <div class="feature-title" data-i18n="feat6_title">Live Tracking</div>
+      <p class="feature-desc" data-i18n="feat6_desc">Real-time train tracking and delay notifications so you're always in the know.</p>
+    </div>
+  </div>
+</section>
+
+<!-- TRAIN TYPES -->
+<section id="trains">
+  <div>
+    <div class="section-label" data-i18n="fleet_label">Our Fleet</div>
+    <h2 class="section-title" data-i18n="fleet_title">Choose Your Experience</h2>
+  </div>
+  <div class="trains-grid">
+    <div class="train-card">
+      <div class="train-img">🚄</div>
+      <div class="train-body">
+        <div class="train-name" data-i18n="train1_name">Spanish Express</div>
+        <p class="train-desc" data-i18n="train1_desc">High-speed intercity service connecting Cairo and Alexandria in comfort and style.</p>
+        <div class="train-features">
+          <span class="train-tag">WiFi</span>
+          <span class="train-tag">AC</span>
+          <span class="train-tag" data-i18n="tag_dining">Dining Car</span>
+          <span class="train-tag" data-i18n="tag_power">Power Outlets</span>
+        </div>
+      </div>
+    </div>
+    <div class="train-card">
+      <div class="train-img">🚂</div>
+      <div class="train-body">
+        <div class="train-name" data-i18n="train2_name">Nile Valley Express</div>
+        <p class="train-desc" data-i18n="train2_desc">Panoramic windows showcase the stunning Nile Valley landscape on Upper Egypt routes.</p>
+        <div class="train-features">
+          <span class="train-tag" data-i18n="tag_panoramic">Panoramic Windows</span>
+          <span class="train-tag">AC</span>
+          <span class="train-tag" data-i18n="tag_obs">Observation Car</span>
+        </div>
+      </div>
+    </div>
+    <div class="train-card">
+      <div class="train-img">🌙</div>
+      <div class="train-body">
+        <div class="train-name" data-i18n="train3_name">Luxor Night Sleeper</div>
+        <p class="train-desc" data-i18n="train3_desc">Overnight luxury sleeper service with private cabins for the ultimate travel experience.</p>
+        <div class="train-features">
+          <span class="train-tag" data-i18n="tag_cabin">Private Cabin</span>
+          <span class="train-tag" data-i18n="tag_bfast">Breakfast Included</span>
+          <span class="train-tag" data-i18n="tag_ensuite">En-suite</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PAYMENT MODAL -->
+<div id="payment-overlay" onclick="overlayClick(event)">
+  <div class="payment-modal" id="payment-modal">
+    <button class="modal-close" onclick="closePayment()">✕</button>
+
+    <!-- Steps -->
+    <div class="modal-steps">
+      <div class="modal-step active" id="step-tab-1">
+        <div class="step-num">1</div>
+        <span data-i18n="step_pax">Passenger</span>
+      </div>
+      <div class="modal-step" id="step-tab-2">
+        <div class="step-num">2</div>
+        <span data-i18n="step_seat">Seat</span>
+      </div>
+      <div class="modal-step" id="step-tab-3">
+        <div class="step-num">3</div>
+        <span data-i18n="step_pay">Payment</span>
+      </div>
+      <div class="modal-step" id="step-tab-4">
+        <div class="step-num">4</div>
+        <span data-i18n="step_confirm">Confirm</span>
+      </div>
+    </div>
+
+    <!-- Step 1: Passenger Details -->
+    <div class="step-panel active" id="step-1">
+      <div class="trip-summary" id="modal-trip-summary">
+        <div>
+          <div class="trip-route" id="modal-route">Cairo → Luxor</div>
+          <div class="trip-meta" id="modal-train-meta">Express 902 · 06:00 → 09:15 · First Class (AC)</div>
+        </div>
+        <div class="trip-price">
+          <div class="trip-price-amount" id="modal-price">EGP 220</div>
+          <div class="trip-price-label" data-i18n="per_person">per person</div>
+        </div>
+      </div>
+
+      <div class="p-section-title" data-i18n="pax_details">Passenger Details</div>
+
+      <div class="p-form-row">
+        <div class="p-form-group">
+          <label data-i18n="lbl_fname">First Name</label>
+          <input type="text" id="p-fname" placeholder="Ahmed" autocomplete="given-name">
+          <div class="field-error" id="err-fname" data-i18n="err_fname">Please enter first name</div>
+        </div>
+        <div class="p-form-group">
+          <label data-i18n="lbl_lname">Last Name</label>
+          <input type="text" id="p-lname" placeholder="Hassan" autocomplete="family-name">
+          <div class="field-error" id="err-lname" data-i18n="err_lname">Please enter last name</div>
+        </div>
+      </div>
+
+      <div class="p-form-row">
+        <div class="p-form-group">
+          <label data-i18n="lbl_email">Email</label>
+          <input type="email" id="p-email" placeholder="ahmed@example.com" autocomplete="email">
+          <div class="field-error" id="err-email" data-i18n="err_email">Please enter a valid email</div>
+        </div>
+        <div class="p-form-group">
+          <label data-i18n="lbl_phone">Phone</label>
+          <input type="tel" id="p-phone" placeholder="+20 10 0000 0000" autocomplete="tel">
+          <div class="field-error" id="err-phone" data-i18n="err_phone">Please enter phone number</div>
+        </div>
+      </div>
+
+      <div class="p-form-row">
+        <div class="p-form-group">
+          <label data-i18n="lbl_id">ID / Passport Number</label>
+          <input type="text" id="p-idnum" placeholder="National ID or Passport">
+          <div class="field-error" id="err-idnum" data-i18n="err_id">Please enter your ID number</div>
+        </div>
+        <div class="p-form-group">
+          <label data-i18n="lbl_nat">Nationality</label>
+          <div style="position:relative">
+            <select id="p-nationality" style="padding:0.75rem 1rem;width:100%;border:1.5px solid #e0d5c5;border-radius:3px;font-family:'DM Sans',sans-serif;font-size:0.9rem;color:#1a0e05;background:white;appearance:none;">
+              <option value="" data-i18n="nat_select">Select nationality</option>
+              <option selected data-i18n="nat_eg">Egyptian</option>
+              <option data-i18n="nat_us">American</option>
+              <option data-i18n="nat_uk">British</option>
+              <option data-i18n="nat_fr">French</option>
+              <option data-i18n="nat_de">German</option>
+              <option data-i18n="nat_it">Italian</option>
+              <option data-i18n="nat_sa">Saudi</option>
+              <option data-i18n="nat_ae">Emirati</option>
+              <option data-i18n="nat_other">Other</option>
+            </select>
+            <span style="position:absolute;right:1rem;top:50%;transform:translateY(-50%);font-size:0.6rem;color:#8a7a65;pointer-events:none;">▼</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 2: Seat Selection -->
+    <div class="step-panel" id="step-2">
+      <div class="p-section-title" data-i18n="choose_seat">Choose Your Seat</div>
+      <div class="seat-legend">
+        <div class="seat-legend-item"><div class="seat-dot available"></div> <span data-i18n="seat_avail">Available</span></div>
+        <div class="seat-legend-item"><div class="seat-dot selected"></div> <span data-i18n="seat_sel">Selected</span></div>
+        <div class="seat-legend-item"><div class="seat-dot taken"></div> <span data-i18n="seat_taken">Taken</span></div>
+      </div>
+
+      <div class="seat-grid" id="seat-grid-container">
+        <!-- Generated by JS -->
+      </div>
+
+      <div class="selected-seat-info" id="seat-info" data-i18n="no_seat">No seat selected — please choose one above</div>
+    </div>
+
+    <!-- Step 3: Payment -->
+    <div class="step-panel" id="step-3">
+      <div class="p-section-title" data-i18n="pay_method">Payment Method</div>
+
+      <div class="payment-methods">
+        <div class="pay-method selected" id="pm-card" onclick="selectPayMethod('card')">
+          <span class="pm-icon">💳</span>
+          <span data-i18n="pm_card">Credit / Debit Card</span>
+        </div>
+        <div class="pay-method" id="pm-wallet" onclick="selectPayMethod('wallet')">
+          <span class="pm-icon">📱</span>
+          <span data-i18n="pm_wallet">E-Wallet (Vodafone/Orange)</span>
+        </div>
+        <div class="pay-method" id="pm-fawry" onclick="selectPayMethod('fawry')">
+          <span class="pm-icon">🏪</span>
+          Fawry
+        </div>
+      </div>
+
+      <!-- Card Fields -->
+      <div id="pay-card-fields">
+        <div class="p-form-row full" style="margin-bottom:1rem;">
+          <div class="p-form-group">
+            <label data-i18n="lbl_card_name">Cardholder Name</label>
+            <input type="text" id="card-name" placeholder="As it appears on your card" autocomplete="cc-name">
+            <div class="field-error" id="err-card-name" data-i18n="err_card_name">Please enter cardholder name</div>
+          </div>
+        </div>
+        <div class="p-form-row full" style="margin-bottom:1rem;">
+          <div class="p-form-group">
+            <label data-i18n="lbl_card_num">Card Number</label>
+            <div class="card-field-wrap">
+              <input type="text" id="card-number" placeholder="0000 0000 0000 0000" maxlength="19" autocomplete="cc-number" oninput="formatCard(this)">
+              <span class="card-icon" id="card-brand-icon">💳</span>
+            </div>
+            <div class="field-error" id="err-card-number" data-i18n="err_card_num">Please enter a valid 16-digit card number</div>
+          </div>
+        </div>
+        <div class="card-row">
+          <div class="p-form-group">
+            <label data-i18n="lbl_expiry">Expiry Date</label>
+            <input type="text" id="card-expiry" placeholder="MM / YY" maxlength="7" autocomplete="cc-exp" oninput="formatExpiry(this)">
+            <div class="field-error" id="err-card-expiry" data-i18n="err_expiry">Please enter a valid expiry</div>
+          </div>
+          <div class="p-form-group">
+            <label data-i18n="lbl_cvv">CVV</label>
+            <input type="password" id="card-cvv" placeholder="•••" maxlength="4" autocomplete="cc-csc">
+            <div class="field-error" id="err-card-cvv" data-i18n="err_cvv">Please enter CVV</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Wallet Fields -->
+      <div id="pay-wallet-fields" style="display:none;">
+        <div class="p-form-row full" style="margin-bottom:1rem;">
+          <div class="p-form-group">
+            <label data-i18n="lbl_wallet">Mobile Wallet Number</label>
+            <input type="tel" id="wallet-number" placeholder="+20 10 0000 0000">
+            <div class="field-error" id="err-wallet" data-i18n="err_wallet">Please enter your wallet number</div>
+          </div>
+        </div>
+        <p style="font-size:0.82rem;color:var(--muted);line-height:1.6;" data-i18n="wallet_desc">You will receive a payment confirmation SMS to this number. Approve the transaction to complete your booking.</p>
+      </div>
+
+      <!-- Fawry Fields -->
+      <div id="pay-fawry-fields" style="display:none;">
+        <div style="background:white;border:1px solid #e0d5c5;border-radius:4px;padding:1.5rem;text-align:center;">
+          <div style="font-size:2rem;margin-bottom:0.8rem;">🏪</div>
+          <div style="font-family:'Playfair Display',serif;font-size:1.1rem;font-weight:700;color:var(--dark-brown);margin-bottom:0.5rem;" data-i18n="fawry_title">Pay at any Fawry outlet</div>
+          <p style="font-size:0.82rem;color:var(--muted);line-height:1.6;margin-bottom:1rem;" data-i18n="fawry_desc">A unique Fawry reference code will be generated. Visit any Fawry outlet within <strong>24 hours</strong> to complete payment.</p>
+          <div style="background:#fdf6e8;border-radius:3px;padding:0.8rem;font-family:'Playfair Display',serif;font-size:1.3rem;font-weight:700;color:var(--terracotta);letter-spacing:0.15em;" id="fawry-code">—</div>
+          <div style="font-size:0.72rem;color:var(--muted);margin-top:0.4rem;" data-i18n="fawry_code_label">Your Fawry Code (generated on confirm)</div>
+        </div>
+      </div>
+
+      <div style="margin-top:1.2rem;display:flex;align-items:center;gap:0.5rem;font-size:0.78rem;color:var(--muted);">
+        <span data-i18n="ssl_note">🔒 Your payment is secured with 256-bit SSL encryption</span>
+      </div>
+    </div>
+
+    <!-- Step 4: Review & Confirm -->
+    <div class="step-panel" id="step-4">
+      <div class="p-section-title" data-i18n="review_title">Review Your Booking</div>
+
+      <div class="order-summary-box" id="order-summary-content">
+        <!-- filled by JS -->
+      </div>
+
+      <div id="terms-note-box" style="background:rgba(196,94,42,0.06);border:1px solid rgba(196,94,42,0.2);border-radius:3px;padding:1rem 1.2rem;font-size:0.82rem;color:#7a3015;line-height:1.6;">
+        <span data-i18n="terms_pre">⚠️ By proceeding, you agree to NileRail's</span> <a href="#" style="color:var(--terracotta);" data-i18n="terms_link1">Terms & Conditions</a> <span data-i18n="terms_and">and</span> <a href="#" style="color:var(--terracotta);" data-i18n="terms_link2">Cancellation Policy</a>. <span data-i18n="terms_post">Tickets are non-transferable.</span>
+      </div>
+    </div>
+
+    <!-- Footer nav -->
+    <div class="modal-footer" id="modal-footer">
+      <button class="modal-back-btn" id="modal-back" onclick="stepBack()" style="visibility:hidden;" data-i18n="btn_back">← Back</button>
+      <button class="modal-next-btn" id="modal-next" onclick="stepNext()">
+        Continue <span>→</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-grid">
+    <div>
+      <div class="footer-brand-logo">Nile<span>Rail</span></div>
+      <p class="footer-desc" data-i18n="footer_desc">Egypt's premier online train booking platform. Connecting millions of travelers to the wonders of Egypt every day.</p>
+    </div>
+    <div>
+      <div class="footer-heading" data-i18n="fh_dest">Destinations</div>
+      <ul class="footer-links">
+        <li><a href="#">Cairo</a></li>
+        <li><a href="#">Alexandria</a></li>
+        <li><a href="#">Luxor</a></li>
+        <li><a href="#">Aswan</a></li>
+        <li><a href="#" data-i18n="fh_all_cities">View All Cities</a></li>
+      </ul>
+    </div>
+    <div>
+      <div class="footer-heading" data-i18n="fh_help">Help</div>
+      <ul class="footer-links">
+        <li><a href="#" data-i18n="fh_howto">How to Book</a></li>
+        <li><a href="#" data-i18n="fh_manage">Manage Booking</a></li>
+        <li><a href="#" data-i18n="fh_cancel">Cancellation Policy</a></li>
+        <li><a href="#" data-i18n="fh_baggage">Baggage Info</a></li>
+        <li><a href="#" data-i18n="fh_contact">Contact Us</a></li>
+      </ul>
+    </div>
+    <div>
+      <div class="footer-heading" data-i18n="fh_company">Company</div>
+      <ul class="footer-links">
+        <li><a href="#" data-i18n="fh_about">About NileRail</a></li>
+        <li><a href="#" data-i18n="fh_careers">Careers</a></li>
+        <li><a href="#" data-i18n="fh_press">Press</a></li>
+        <li><a href="#" data-i18n="fh_privacy">Privacy Policy</a></li>
+        <li><a href="#" data-i18n="fh_terms">Terms of Service</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <div><span data-i18n="footer_copy">© 2026 NileRail. All rights reserved.</span></div>
+    <div class="footer-social">
+      <a href="#" class="social-btn">𝕏</a>
+      <a href="#" class="social-btn">f</a>
+      <a href="#" class="social-btn">in</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+  // Set default date to today
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('dep-date').value = today;
+  document.getElementById('dep-date').min = today;
+
+  // Splash
+  function enterSite() {
+    document.getElementById('splash').classList.add('hide');
+    setTimeout(() => {
+      document.getElementById('splash').style.display = 'none';
+    }, 800);
+  }
+
+  // Auto-hide splash after 5s
+  setTimeout(() => {
+    if (!document.getElementById('splash').classList.contains('hide')) {
+      enterSite();
+    }
+  }, 5000);
+
+  // Navbar scroll
+  window.addEventListener('scroll', () => {
+    const nav = document.getElementById('navbar');
+    nav.classList.toggle('scrolled', window.scrollY > 50);
+  });
+
+  // Mobile menu
+  function openMobileMenu() { document.getElementById('mobileMenu').classList.add('open'); }
+  function closeMobileMenu() { document.getElementById('mobileMenu').classList.remove('open'); }
+
+  // Booking tabs
+  function setTab(btn, type) {
+    document.querySelectorAll('.booking-tab').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    const returnGroup = document.getElementById('return-date-group');
+    returnGroup.style.display = type === 'return' ? 'block' : 'none';
+  }
+
+  // Swap stations
+  function swapStations() {
+    const from = document.getElementById('from-station');
+    const to = document.getElementById('to-station');
+    const tmp = from.value;
+    from.value = to.value;
+    to.value = tmp;
+  }
+
+  // Search trains
+  function searchTrains() {
+    const from = document.getElementById('from-station').value;
+    const to = document.getElementById('to-station').value;
+    const depDate = document.getElementById('dep-date').value;
+    const cls = document.getElementById('train-class').value;
+
+    if (!from || !to) {
+      alert('Please select both departure and arrival stations.');
+      return;
+    }
+    if (from === to) {
+      alert('Departure and arrival stations must be different.');
+      return;
+    }
+
+    // Generate mock results
+    const trains = [
+      { dep: '06:00', arr: '09:15', type: 'Express 902', price: 220, duration: '3h 15m', seats: 12 },
+      { dep: '09:30', arr: '13:00', type: 'Intercity 114', price: 185, duration: '3h 30m', seats: 24 },
+      { dep: '14:00', arr: '17:20', type: 'Express 906', price: 220, duration: '3h 20m', seats: 8 },
+      { dep: '22:00', arr: '08:00', type: 'Night Sleeper', price: 450, duration: '10h', seats: 4 },
+    ];
+
+    const panel = document.getElementById('results-panel');
+    const list = document.getElementById('results-list');
+    const title = document.getElementById('results-route-title');
+    const count = document.getElementById('results-count');
+
+    title.textContent = `${from} → ${to}`;
+    count.textContent = `${trains.length} trains found`;
+
+    list.innerHTML = trains.map(t => `
+      <div class="result-item">
+        <div>
+          <div class="result-time">${t.dep} → ${t.arr}</div>
+          <div class="result-duration">${t.type} · ${t.duration} · ${t.seats} seats left</div>
+        </div>
+        <div class="result-class"><strong>${cls}</strong>Available</div>
+        <div class="result-price-block">
+          <div class="result-price">EGP ${t.price}</div>
+          <div class="result-price-label">per person</div>
+        </div>
+        <button class="book-now-btn" onclick="bookTrain('${t.type}', ${t.price}, '${t.dep}', '${t.arr}', '${t.duration}')">Book Now</button>
+      </div>
+    `).join('');
+
+    panel.classList.add('show');
+    panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  // ===== PAYMENT SYSTEM =====
+  let currentStep = 1;
+  let selectedSeat = null;
+  let currentBooking = {};
+  let selectedPayMethod = 'card';
+
+  function bookTrain(trainName, price, dep, arr, duration) {
+    const from = document.getElementById('from-station').value;
+    const to = document.getElementById('to-station').value;
+    const cls = document.getElementById('train-class').value;
+    const depDate = document.getElementById('dep-date').value;
+    const passengers = document.getElementById('passengers').value;
+
+    currentBooking = { trainName, price, dep, arr, duration, from, to, cls, depDate, passengers };
+
+    // Update modal summary
+    document.getElementById('modal-route').textContent = `${from} → ${to}`;
+    document.getElementById('modal-train-meta').textContent = `${trainName} · ${dep} → ${arr} · ${cls}`;
+    document.getElementById('modal-price').textContent = `EGP ${price}`;
+
+    // Reset steps
+    goToStep(1);
+    document.getElementById('payment-overlay').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    buildSeatMap();
+  }
+
+  function closePayment() {
+    document.getElementById('payment-overlay').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  function overlayClick(e) {
+    if (e.target === document.getElementById('payment-overlay')) closePayment();
+  }
+
+  function goToStep(n) {
+    currentStep = n;
+    for (let i = 1; i <= 4; i++) {
+      const panel = document.getElementById(`step-${i}`);
+      const tab = document.getElementById(`step-tab-${i}`);
+      panel.classList.toggle('active', i === n);
+      tab.classList.remove('active', 'done');
+      if (i < n) tab.classList.add('done');
+      else if (i === n) tab.classList.add('active');
+    }
+
+    const backBtn = document.getElementById('modal-back');
+    const nextBtn = document.getElementById('modal-next');
+    backBtn.style.visibility = n > 1 ? 'visible' : 'hidden';
+
+    if (n === 4) {
+      nextBtn.innerHTML = '✓ Confirm & Pay';
+      buildOrderSummary();
+    } else if (n < 4) {
+      nextBtn.innerHTML = 'Continue →';
+    }
+
+    // Scroll modal to top
+    document.getElementById('payment-modal').scrollTop = 0;
+  }
+
+  function stepBack() {
+    if (currentStep > 1) goToStep(currentStep - 1);
+  }
+
+  function stepNext() {
+    if (currentStep === 1) {
+      if (!validatePassenger()) return;
+      goToStep(2);
+    } else if (currentStep === 2) {
+      if (!selectedSeat) {
+        document.getElementById('seat-info').innerHTML = '<span style="color:#e53935">Please select a seat before continuing.</span>';
+        return;
+      }
+      goToStep(3);
+    } else if (currentStep === 3) {
+      if (!validatePayment()) return;
+      goToStep(4);
+    } else if (currentStep === 4) {
+      processPayment();
+    }
+  }
+
+  // === PASSENGER VALIDATION ===
+  function validatePassenger() {
+    let valid = true;
+    const fields = [
+      { id: 'p-fname', errId: 'err-fname', check: v => v.trim().length >= 2 },
+      { id: 'p-lname', errId: 'err-lname', check: v => v.trim().length >= 2 },
+      { id: 'p-email', errId: 'err-email', check: v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) },
+      { id: 'p-phone', errId: 'err-phone', check: v => v.replace(/\D/g,'').length >= 9 },
+      { id: 'p-idnum', errId: 'err-idnum', check: v => v.trim().length >= 4 },
+    ];
+    fields.forEach(f => {
+      const el = document.getElementById(f.id);
+      const err = document.getElementById(f.errId);
+      const ok = f.check(el.value);
+      el.classList.toggle('error', !ok);
+      err.classList.toggle('show', !ok);
+      if (!ok) valid = false;
+    });
+    return valid;
+  }
+
+  // === SEAT MAP ===
+  function buildSeatMap() {
+    selectedSeat = null;
+    document.getElementById('seat-info').textContent = 'No seat selected — please choose one above';
+    const container = document.getElementById('seat-grid-container');
+    const taken = [2, 5, 8, 11, 14, 17, 20, 23, 30, 35, 38];
+    let html = '';
+    for (let row = 1; row <= 10; row++) {
+      html += `<div class="seat-row"><span class="seat-row-num">${row}</span>`;
+      for (let col of ['A','B']) {
+        const seatNum = (row - 1) * 4 + ['A','B','C','D'].indexOf(col) + 1;
+        const isTaken = taken.includes(seatNum);
+        html += `<div class="seat ${isTaken ? 'taken' : ''}" id="seat-${row}${col}" onclick="selectSeat('${row}${col}', ${isTaken})">${col}</div>`;
+      }
+      html += `<div class="seat-aisle"></div>`;
+      for (let col of ['C','D']) {
+        const seatNum = (row - 1) * 4 + ['A','B','C','D'].indexOf(col) + 1;
+        const isTaken = taken.includes(seatNum);
+        html += `<div class="seat ${isTaken ? 'taken' : ''}" id="seat-${row}${col}" onclick="selectSeat('${row}${col}', ${isTaken})">${col}</div>`;
+      }
+      html += `</div>`;
+    }
+    container.innerHTML = html;
+  }
+
+  function selectSeat(id, isTaken) {
+    if (isTaken) return;
+    if (selectedSeat) {
+      const prev = document.getElementById(`seat-${selectedSeat}`);
+      if (prev) prev.classList.remove('selected');
+    }
+    selectedSeat = id;
+    const el = document.getElementById(`seat-${id}`);
+    el.classList.add('selected');
+    const row = id.slice(0, -1);
+    const col = id.slice(-1);
+    document.getElementById('seat-info').innerHTML = `Selected: <strong>Row ${row}, Seat ${col}</strong>`;
+  }
+
+  // === PAYMENT METHOD ===
+  function selectPayMethod(method) {
+    selectedPayMethod = method;
+    ['card','wallet','fawry'].forEach(m => {
+      document.getElementById(`pm-${m}`).classList.toggle('selected', m === method);
+      document.getElementById(`pay-${m}-fields`).style.display = m === method ? 'block' : 'none';
+    });
+    if (method === 'fawry') {
+      document.getElementById('fawry-code').textContent = 'Will be generated at confirm';
+    }
+  }
+
+  // === PAYMENT VALIDATION ===
+  function validatePayment() {
+    if (selectedPayMethod === 'card') {
+      let valid = true;
+      const name = document.getElementById('card-name').value.trim();
+      const num = document.getElementById('card-number').value.replace(/\s/g,'');
+      const exp = document.getElementById('card-expiry').value.trim();
+      const cvv = document.getElementById('card-cvv').value.trim();
+
+      const setErr = (id, errId, ok) => {
+        document.getElementById(id).classList.toggle('error', !ok);
+        document.getElementById(errId).classList.toggle('show', !ok);
+        if (!ok) valid = false;
+      };
+
+      setErr('card-name', 'err-card-name', name.length >= 3);
+      setErr('card-number', 'err-card-number', /^\d{16}$/.test(num));
+      setErr('card-expiry', 'err-card-expiry', /^\d{2}\s*\/\s*\d{2}$/.test(exp));
+      setErr('card-cvv', 'err-card-cvv', /^\d{3,4}$/.test(cvv));
+      return valid;
+    }
+    if (selectedPayMethod === 'wallet') {
+      const num = document.getElementById('wallet-number').value.replace(/\D/g,'');
+      const ok = num.length >= 9;
+      document.getElementById('wallet-number').classList.toggle('error', !ok);
+      document.getElementById('err-wallet').classList.toggle('show', !ok);
+      return ok;
+    }
+    return true; // fawry always valid
+  }
+
+  // === ORDER SUMMARY ===
+  function buildOrderSummary() {
+    const b = currentBooking;
+    const taxes = Math.round(b.price * 0.14);
+    const service = 15;
+    const total = b.price + taxes + service;
+    const passenger = `${document.getElementById('p-fname').value} ${document.getElementById('p-lname').value}`;
+    const seatLabel = selectedSeat ? `Row ${selectedSeat.slice(0,-1)}, Seat ${selectedSeat.slice(-1)}` : '—';
+    const payLabel = { card: 'Credit / Debit Card', wallet: 'E-Wallet', fawry: 'Fawry' }[selectedPayMethod];
+
+    document.getElementById('order-summary-content').innerHTML = `
+      <div class="order-line"><span>Route</span><span><strong>${b.from} → ${b.to}</strong></span></div>
+      <div class="order-line"><span>Train</span><span>${b.trainName}</span></div>
+      <div class="order-line"><span>Departure</span><span>${b.dep} · ${b.depDate || 'Today'}</span></div>
+      <div class="order-line"><span>Class</span><span>${b.cls}</span></div>
+      <div class="order-line"><span>Seat</span><span>${seatLabel}</span></div>
+      <div class="order-line"><span>Passenger</span><span>${passenger}</span></div>
+      <div class="order-line"><span>Payment</span><span>${payLabel}</span></div>
+      <div class="order-line" style="margin-top:0.5rem;"><span>Ticket Price</span><span>EGP ${b.price}</span></div>
+      <div class="order-line"><span>VAT (14%)</span><span>EGP ${taxes}</span></div>
+      <div class="order-line"><span>Service Fee</span><span>EGP ${service}</span></div>
+      <div class="order-line total"><span>Total</span><span>EGP ${total}</span></div>
+    `;
+  }
+
+  // === PROCESS PAYMENT ===
+  function processPayment() {
+    const btn = document.getElementById('modal-next');
+    btn.innerHTML = '<span class="spinner"></span> Processing…';
+    btn.disabled = true;
+
+    setTimeout(() => {
+      showSuccess();
+    }, 2200);
+  }
+
+  function showSuccess() {
+    const b = currentBooking;
+    const taxes = Math.round(b.price * 0.14);
+    const total = b.price + taxes + 15;
+    const ref = 'RE' + Math.floor(Math.random() * 900000 + 100000);
+    const passenger = `${document.getElementById('p-fname').value} ${document.getElementById('p-lname').value}`;
+    const seatLabel = selectedSeat ? `${selectedSeat.slice(0,-1)}${selectedSeat.slice(-1)}` : 'A1';
+
+    // Build barcode bars
+    const barWidths = [2,3,1,4,2,1,3,2,4,1,2,3,1,2,4,2,1,3,2,4,1,2,1,3,2];
+    const barHTML = barWidths.map(w => `<span style="width:${w*2}px"></span>`).join('');
+
+    // Replace entire modal content with success screen
+    document.getElementById('payment-modal').innerHTML = `
+      <div class="success-screen">
+        <span class="success-icon">✅</span>
+        <div class="success-title">Booking Confirmed!</div>
+        <p class="success-subtitle">Your ticket has been booked successfully. A confirmation email has been sent to <strong>${document.getElementById('p-email') ? document.getElementById('p-email').value : 'your email'}</strong>.</p>
+
+        <div class="ticket-card">
+          <div class="ticket-notch-r"></div>
+          <div class="ticket-header">
+            <div class="ticket-logo">Rail<span style="color:#d4a839">Egypt</span></div>
+            <div class="ticket-ref"><span>Booking Ref.</span><strong>${ref}</strong></div>
+          </div>
+          <div class="ticket-journey">
+            <div class="ticket-city">
+              <div class="ticket-city-name">${b.from.split(' ')[0]}</div>
+              <div class="ticket-city-time">${b.dep}</div>
+            </div>
+            <div class="ticket-mid">✈ ─── 🚂</div>
+            <div class="ticket-city right">
+              <div class="ticket-city-name">${b.to.split(' ')[0]}</div>
+              <div class="ticket-city-time">${b.arr}</div>
+            </div>
+          </div>
+          <div class="ticket-details-row">
+            <div class="ticket-detail">
+              <div class="ticket-detail-label">Passenger</div>
+              <div class="ticket-detail-value">${passenger}</div>
+            </div>
+            <div class="ticket-detail">
+              <div class="ticket-detail-label">Train</div>
+              <div class="ticket-detail-value">${b.trainName}</div>
+            </div>
+          </div>
+          <div class="ticket-details-row">
+            <div class="ticket-detail">
+              <div class="ticket-detail-label">Seat</div>
+              <div class="ticket-detail-value">${seatLabel} · ${b.cls.split(' ')[0]} ${b.cls.split(' ')[1] || ''}</div>
+            </div>
+            <div class="ticket-detail">
+              <div class="ticket-detail-label">Total Paid</div>
+              <div class="ticket-detail-value" style="color:var(--gold)">EGP ${total}</div>
+            </div>
+          </div>
+          <div class="ticket-barcode">
+            <div class="barcode-bars">${barHTML}</div>
+            <div class="barcode-number">${ref}-${b.dep.replace(':','')}-${b.from.charAt(0)}${b.to.charAt(0)}</div>
+          </div>
+        </div>
+
+        <div class="success-btns">
+          <button class="success-btn-primary" onclick="window.print()">🖨️ Print Ticket</button>
+          <button class="success-btn-outline" onclick="closePayment()">Close</button>
+        </div>
+      </div>
+    `;
+  }
+
+  // === CARD FORMATTING ===
+  function formatCard(input) {
+    let v = input.value.replace(/\D/g,'').slice(0,16);
+    input.value = v.replace(/(.{4})/g,'$1 ').trim();
+    // Detect brand
+    const icon = document.getElementById('card-brand-icon');
+    if (!icon) return;
+    if (/^4/.test(v)) icon.textContent = '💙'; // Visa
+    else if (/^5[1-5]/.test(v)) icon.textContent = '🟠'; // Mastercard
+    else if (/^3[47]/.test(v)) icon.textContent = '🟢'; // Amex
+    else icon.textContent = '💳';
+  }
+
+  function formatExpiry(input) {
+    let v = input.value.replace(/\D/g,'').slice(0,4);
+    if (v.length >= 2) v = v.slice(0,2) + ' / ' + v.slice(2);
+    input.value = v;
+  }
+
+  // ===== COMPLETE LANGUAGE SYSTEM =====
+  let currentLang = 'en';
+
+  const T = {
+    en: {
+      nav_book:'Book Tickets', nav_routes:'Routes', nav_trains:'Trains',
+      nav_services:'Services', nav_signin:'Sign In', lang_label:'\u0639\u0631\u0628\u064a',
+      splash_tag:'Journey Through the Land of the Pharaohs', splash_enter:'Begin Your Journey',
+      hero_badge:'\ud83d\ude86 Egypt\'s Premier Rail Network',
+      hero_title:'Travel Egypt', hero_title_accent:' by Rail',
+      hero_sub:'From the Mediterranean shores of Alexandria to the ancient wonders of Luxor and Aswan \u2014 discover Egypt\'s most iconic destinations in comfort and style.',
+      stat_dest:'Destinations', stat_km:'km of Track', stat_trains:'Daily Trains',
+      book_label:'Book Your Trip', book_title:'Find Your Train',
+      tab_oneway:'One Way', tab_return:'Return', tab_multi:'Multi-City',
+      lbl_from:'From', lbl_to:'To', from_ph:'Select departure station', to_ph:'Select arrival station',
+      lbl_dep:'Departure Date', lbl_ret:'Return Date', lbl_pax:'Passengers', lbl_class:'Class',
+      pax_1a:'1 Adult', pax_2a:'2 Adults', pax_3a:'3 Adults', pax_4a:'4 Adults',
+      pax_1a1c:'1 Adult, 1 Child', pax_2a2c:'2 Adults, 2 Children',
+      cls_1:'First Class (AC)', cls_2:'Second Class (AC)', cls_3:'Third Class', cls_sl:'Sleeper', cls_vip:'VIP Cabin',
+      search_btn:'\ud83d\udd0d Search Available Trains',
+      routes_label:'Popular Routes', routes_title:'Frequently Traveled', view_all:'Book a Route \u2192',
+      badge_pop:'Most Popular', badge_scenic:'Scenic', badge_sleeper:'Sleeper', badge_express:'Express',
+      dur_alex:'\ud83d\udd50 2h 15m \u00b7 12 daily trains', dur_luxor:'\ud83d\udd50 9h 30m \u00b7 8 daily trains',
+      dur_aswan:'\ud83d\udd50 13h \u00b7 4 sleeper trains', dur_la:'\ud83d\udd50 3h 30m \u00b7 6 daily trains',
+      dur_mans:'\ud83d\udd50 2h \u00b7 10 daily trains', dur_asyut:'\ud83d\udd50 5h \u00b7 6 daily trains',
+      from_word:'from',
+      feat_label:'Why NileRail', feat_title:'Travel with Confidence',
+      feat1_title:'Instant E-Tickets', feat1_desc:'Book online and receive your digital ticket instantly. No printing required \u2014 just scan and board.',
+      feat2_title:'Seat Selection', feat2_desc:'Choose your preferred seat with our interactive seat map. Window, aisle, or family compartments available.',
+      feat3_title:'Flexible Changes', feat3_desc:'Modify or cancel your booking up to 2 hours before departure. Full refunds on eligible tickets.',
+      feat4_title:'Sleeper Services', feat4_desc:'Arrive refreshed with our luxury overnight sleeper cabins on select long-distance routes.',
+      feat5_title:'Dining On Board', feat5_desc:'Enjoy traditional Egyptian meals and refreshments in our first-class dining cars.',
+      feat6_title:'Live Tracking', feat6_desc:'Real-time train tracking and delay notifications so you\'re always in the know.',
+      fleet_label:'Our Fleet', fleet_title:'Choose Your Experience',
+      train1_name:'Spanish Express', train1_desc:'High-speed intercity service connecting Cairo and Alexandria in comfort and style.',
+      train2_name:'Nile Valley Express', train2_desc:'Panoramic windows showcase the stunning Nile Valley landscape on Upper Egypt routes.',
+      train3_name:'Luxor Night Sleeper', train3_desc:'Overnight luxury sleeper service with private cabins for the ultimate travel experience.',
+      tag_dining:'Dining Car', tag_power:'Power Outlets', tag_panoramic:'Panoramic Windows',
+      tag_obs:'Observation Car', tag_cabin:'Private Cabin', tag_bfast:'Breakfast Included', tag_ensuite:'En-suite',
+      step_pax:'Passenger', step_seat:'Seat', step_pay:'Payment', step_confirm:'Confirm',
+      per_person:'per person', pax_details:'Passenger Details',
+      lbl_fname:'First Name', lbl_lname:'Last Name', lbl_email:'Email', lbl_phone:'Phone',
+      lbl_id:'ID / Passport Number', lbl_nat:'Nationality',
+      err_fname:'Please enter first name', err_lname:'Please enter last name',
+      err_email:'Please enter a valid email', err_phone:'Please enter phone number', err_id:'Please enter your ID number',
+      nat_select:'Select nationality', nat_eg:'Egyptian', nat_us:'American', nat_uk:'British',
+      nat_fr:'French', nat_de:'German', nat_it:'Italian', nat_sa:'Saudi', nat_ae:'Emirati', nat_other:'Other',
+      choose_seat:'Choose Your Seat', seat_avail:'Available', seat_sel:'Selected', seat_taken:'Taken',
+      no_seat:'No seat selected \u2014 please choose one above',
+      pay_method:'Payment Method', pm_card:'Credit / Debit Card', pm_wallet:'E-Wallet (Vodafone/Orange)',
+      lbl_card_name:'Cardholder Name', err_card_name:'Please enter cardholder name',
+      lbl_card_num:'Card Number', err_card_num:'Please enter a valid 16-digit card number',
+      lbl_expiry:'Expiry Date', err_expiry:'Please enter a valid expiry',
+      lbl_cvv:'CVV', err_cvv:'Please enter CVV',
+      lbl_wallet:'Mobile Wallet Number', err_wallet:'Please enter your wallet number',
+      wallet_desc:'You will receive a payment confirmation SMS to this number. Approve the transaction to complete your booking.',
+      fawry_title:'Pay at any Fawry outlet',
+      fawry_desc:'A unique Fawry reference code will be generated. Visit any Fawry outlet within 24 hours to complete payment.',
+      fawry_code_label:'Your Fawry Code (generated on confirm)',
+      ssl_note:'\ud83d\udd12 Your payment is secured with 256-bit SSL encryption',
+      review_title:'Review Your Booking',
+      terms_pre:'\u26a0\ufe0f By proceeding, you agree to NileRail\'s',
+      terms_link1:'Terms & Conditions', terms_and:'and', terms_link2:'Cancellation Policy',
+      terms_post:'Tickets are non-transferable.', btn_back:'\u2190 Back',
+      footer_copy:'\u00a9 2026 NileRail. All rights reserved.',
+      footer_desc:'Egypt\'s premier online train booking platform. Connecting millions of travelers to the wonders of Egypt every day.',
+      fh_dest:'Destinations', fh_all_cities:'View All Cities',
+      fh_help:'Help', fh_howto:'How to Book', fh_manage:'Manage Booking',
+      fh_cancel:'Cancellation Policy', fh_baggage:'Baggage Info', fh_contact:'Contact Us',
+      fh_company:'Company', fh_about:'About NileRail', fh_careers:'Careers',
+      fh_press:'Press', fh_privacy:'Privacy Policy', fh_terms:'Terms of Service',
+      logo_text:'Nile', logo_egypt:'Rail',
+    },
+    ar: {
+      nav_book:'\u0627\u062d\u062c\u0632 \u062a\u0630\u0627\u0643\u0631',
+      nav_routes:'\u0627\u0644\u062e\u0637\u0648\u0637',
+      nav_trains:'\u0627\u0644\u0642\u0637\u0627\u0631\u0627\u062a',
+      nav_services:'\u0627\u0644\u062e\u062f\u0645\u0627\u062a',
+      nav_signin:'\u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u062f\u062e\u0648\u0644',
+      lang_label:'English',
+      splash_tag:'\u0631\u062d\u0644\u0629 \u0639\u0628\u0631 \u0623\u0631\u0636 \u0627\u0644\u0641\u0631\u0627\u0639\u0646\u0629',
+      splash_enter:'\u0627\u0628\u062f\u0623 \u0631\u062d\u0644\u062a\u0643',
+      hero_badge:'\ud83d\ude86 \u0627\u0644\u0634\u0628\u0643\u0629 \u0627\u0644\u0631\u0627\u0626\u062f\u0629 \u0644\u0644\u0633\u0643\u0643 \u0627\u0644\u062d\u062f\u064a\u062f\u064a\u0629 \u0641\u064a \u0645\u0635\u0631',
+      hero_title:'\u0633\u0627\u0641\u0631 \u0641\u064a \u0645\u0635\u0631',
+      hero_title_accent:' \u0639\u0644\u0649 \u0627\u0644\u0642\u0636\u0628\u0627\u0646',
+      hero_sub:'\u0645\u0646 \u0634\u0648\u0627\u0637\u0626 \u0627\u0644\u0625\u0633\u0643\u0646\u062f\u0631\u064a\u0629 \u0627\u0644\u0645\u062a\u0648\u0633\u0637\u064a\u0629 \u0625\u0644\u0649 \u0639\u062c\u0627\u0626\u0628 \u0627\u0644\u0623\u0642\u0635\u0631 \u0648\u0623\u0633\u0648\u0627\u0646 \u0627\u0644\u0623\u062b\u0631\u064a\u0629 \u2014 \u0627\u0643\u062a\u0634\u0641 \u0623\u064a\u0642\u0648\u0646\u0627\u062a \u0645\u0635\u0631 \u0628\u0623\u0646\u0627\u0642\u0629 \u0648\u0631\u0627\u062d\u0629.',
+      stat_dest:'\u0648\u062c\u0647\u0629', stat_km:'\u0643\u0645 \u0645\u0646 \u0627\u0644\u0633\u0643\u0643',
+      stat_trains:'\u0642\u0637\u0627\u0631 \u064a\u0648\u0645\u064a\u0627\u064b',
+      book_label:'\u0627\u062d\u062c\u0632 \u0631\u062d\u0644\u062a\u0643',
+      book_title:'\u0627\u0628\u062d\u062b \u0639\u0646 \u0642\u0637\u0627\u0631\u0643',
+      tab_oneway:'\u0630\u0647\u0627\u0628 \u0641\u0642\u0637',
+      tab_return:'\u0630\u0647\u0627\u0628 \u0648\u0639\u0648\u062f\u0629',
+      tab_multi:'\u0645\u062a\u0639\u062f\u062f \u0627\u0644\u0645\u062f\u0646',
+      lbl_from:'\u0645\u0646', lbl_to:'\u0625\u0644\u0649',
+      from_ph:'\u0627\u062e\u062a\u0631 \u0645\u062d\u0637\u0629 \u0627\u0644\u0645\u063a\u0627\u062f\u0631\u0629',
+      to_ph:'\u0627\u062e\u062a\u0631 \u0645\u062d\u0637\u0629 \u0627\u0644\u0648\u0635\u0648\u0644',
+      lbl_dep:'\u062a\u0627\u0631\u064a\u062e \u0627\u0644\u0645\u063a\u0627\u062f\u0631\u0629',
+      lbl_ret:'\u062a\u0627\u0631\u064a\u062e \u0627\u0644\u0639\u0648\u062f\u0629',
+      lbl_pax:'\u0627\u0644\u0645\u0633\u0627\u0641\u0631\u0648\u0646',
+      lbl_class:'\u0627\u0644\u062f\u0631\u062c\u0629',
+      pax_1a:'\u0628\u0627\u0644\u063a \u0648\u0627\u062d\u062f',
+      pax_2a:'\u0628\u0627\u0644\u063a\u0627\u0646',
+      pax_3a:'3 \u0628\u0627\u0644\u063a\u064a\u0646',
+      pax_4a:'4 \u0628\u0627\u0644\u063a\u064a\u0646',
+      pax_1a1c:'\u0628\u0627\u0644\u063a \u0648\u0637\u0641\u0644',
+      pax_2a2c:'\u0628\u0627\u0644\u063a\u0627\u0646 \u0648\u0637\u0641\u0644\u0627\u0646',
+      cls_1:'\u0627\u0644\u062f\u0631\u062c\u0629 \u0627\u0644\u0623\u0648\u0644\u0649 (\u0645\u0643\u064a\u0651\u0641)',
+      cls_2:'\u0627\u0644\u062f\u0631\u062c\u0629 \u0627\u0644\u062b\u0627\u0646\u064a\u0629 (\u0645\u0643\u064a\u0651\u0641)',
+      cls_3:'\u0627\u0644\u062f\u0631\u062c\u0629 \u0627\u0644\u062b\u0627\u0644\u062b\u0629',
+      cls_sl:'\u0627\u0644\u0646\u0648\u0645',
+      cls_vip:'\u0643\u0627\u0628\u064a\u0646\u0629 VIP',
+      search_btn:'\ud83d\udd0d \u0627\u0628\u062d\u062b \u0639\u0646 \u0627\u0644\u0642\u0637\u0627\u0631\u0627\u062a \u0627\u0644\u0645\u062a\u0627\u062d\u0629',
+      routes_label:'\u0627\u0644\u062e\u0637\u0648\u0637 \u0627\u0644\u0634\u0647\u064a\u0631\u0629',
+      routes_title:'\u0627\u0644\u0623\u0643\u062b\u0631 \u0633\u0641\u0631\u0627\u064b',
+      view_all:'\u0627\u062d\u062c\u0632 \u062e\u0637\u0627\u064b \u2192',
+      badge_pop:'\u0627\u0644\u0623\u0643\u062b\u0631 \u0634\u0639\u0628\u064a\u0629',
+      badge_scenic:'\u0645\u0646\u0627\u0638\u0631 \u0637\u0628\u064a\u0639\u064a\u0629',
+      badge_sleeper:'\u0646\u0648\u0645',
+      badge_express:'\u0633\u0631\u064a\u0639',
+      dur_alex:'\ud83d\udd50 \u0633\u0627\u0639\u062a\u0627\u0646 \u0648 15 \u062f\u0642\u064a\u0642\u0629 \u00b7 12 \u0642\u0637\u0627\u0631\u0627\u064b \u064a\u0648\u0645\u064a\u0627\u064b',
+      dur_luxor:'\ud83d\udd50 9 \u0633\u0627\u0639\u0627\u062a \u0648 30 \u062f\u0642\u064a\u0642\u0629 \u00b7 8 \u0642\u0637\u0627\u0631\u0627\u062a \u064a\u0648\u0645\u064a\u0627\u064b',
+      dur_aswan:'\ud83d\udd50 13 \u0633\u0627\u0639\u0629 \u00b7 4 \u0642\u0637\u0627\u0631\u0627\u062a \u0646\u0648\u0645',
+      dur_la:'\ud83d\udd50 3 \u0633\u0627\u0639\u0627\u062a \u0648 30 \u062f\u0642\u064a\u0642\u0629 \u00b7 6 \u0642\u0637\u0627\u0631\u0627\u062a \u064a\u0648\u0645\u064a\u0627\u064b',
+      dur_mans:'\ud83d\udd50 \u0633\u0627\u0639\u062a\u0627\u0646 \u00b7 10 \u0642\u0637\u0627\u0631\u0627\u062a \u064a\u0648\u0645\u064a\u0627\u064b',
+      dur_asyut:'\ud83d\udd50 5 \u0633\u0627\u0639\u0627\u062a \u00b7 6 \u0642\u0637\u0627\u0631\u0627\u062a \u064a\u0648\u0645\u064a\u0627\u064b',
+      from_word:'\u0627\u0628\u062a\u062f\u0627\u0621\u064b \u0645\u0646',
+      feat_label:'\u0644\u0645\u0627\u0630\u0627 \u0631\u064a\u0644 \u0625\u064a\u062c\u064a\u0628\u062a',
+      feat_title:'\u0633\u0627\u0641\u0631 \u0628\u062b\u0642\u0629',
+      feat1_title:'\u062a\u0630\u0627\u0643\u0631 \u0625\u0644\u0643\u062a\u0631\u0648\u0646\u064a\u0629 \u0641\u0648\u0631\u064a\u0629',
+      feat1_desc:'\u0627\u062d\u062c\u0632 \u0639\u0628\u0631 \u0627\u0644\u0625\u0646\u062a\u0631\u0646\u062a \u0648\u0627\u0633\u062a\u0644\u0645 \u062a\u0630\u0643\u0631\u062a\u0643 \u0641\u0648\u0631\u0627\u064b. \u0644\u0627 \u062d\u0627\u062c\u0629 \u0644\u0644\u0637\u0628\u0627\u0639\u0629.',
+      feat2_title:'\u0627\u062e\u062a\u064a\u0627\u0631 \u0627\u0644\u0645\u0642\u0639\u062f',
+      feat2_desc:'\u0627\u062e\u062a\u0631 \u0645\u0642\u0639\u062f\u0643 \u0639\u0628\u0631 \u062e\u0631\u064a\u0637\u0629 \u0627\u0644\u0645\u0642\u0627\u0639\u062f \u0627\u0644\u062a\u0641\u0627\u0639\u0644\u064a\u0629.',
+      feat3_title:'\u062a\u063a\u064a\u064a\u0631\u0627\u062a \u0645\u0631\u0646\u0629',
+      feat3_desc:'\u0639\u062f\u0651\u0644 \u0623\u0648 \u0623\u0644\u063a\u0650 \u062d\u062c\u0632\u0643 \u062d\u062a\u0649 \u0633\u0627\u0639\u062a\u064a\u0646 \u0642\u0628\u0644 \u0627\u0644\u0627\u0646\u0637\u0644\u0627\u0642.',
+      feat4_title:'\u062e\u062f\u0645\u0629 \u0627\u0644\u0646\u0648\u0645',
+      feat4_desc:'\u0635\u0644 \u0645\u0646\u062a\u0639\u0634\u0627\u064b \u0645\u0639 \u0643\u0628\u0627\u0626\u0646 \u0627\u0644\u0646\u0648\u0645 \u0627\u0644\u0641\u0627\u062e\u0631\u0629.',
+      feat5_title:'\u0637\u0639\u0627\u0645 \u0639\u0644\u0649 \u0627\u0644\u0645\u062a\u0646',
+      feat5_desc:'\u0627\u0633\u062a\u0645\u062a\u0639 \u0628\u0627\u0644\u0648\u062c\u0628\u0627\u062a \u0627\u0644\u0645\u0635\u0631\u064a\u0629 \u0627\u0644\u0623\u0635\u064a\u0644\u0629.',
+      feat6_title:'\u062a\u062a\u0628\u0639 \u0645\u0628\u0627\u0634\u0631',
+      feat6_desc:'\u062a\u062a\u0628\u0639 \u0627\u0644\u0642\u0637\u0627\u0631 \u0641\u064a \u0627\u0644\u0648\u0642\u062a \u0627\u0644\u0641\u0639\u0644\u064a \u0645\u0639 \u0625\u0634\u0639\u0627\u0631\u0627\u062a \u0627\u0644\u062a\u0623\u062e\u064a\u0631.',
+      fleet_label:'\u0623\u0633\u0637\u0648\u0644\u0646\u0627',
+      fleet_title:'\u0627\u062e\u062a\u0631 \u062a\u062c\u0631\u0628\u062a\u0643',
+      train1_name:'\u0625\u0643\u0633\u0628\u0631\u064a\u0633 \u0627\u0644\u0625\u0633\u0628\u0627\u0646\u064a',
+      train1_desc:'\u062e\u062f\u0645\u0629 \u0633\u0631\u064a\u0639\u0629 \u062a\u0631\u0628\u0637 \u0627\u0644\u0642\u0627\u0647\u0631\u0629 \u0628\u0627\u0644\u0625\u0633\u0643\u0646\u062f\u0631\u064a\u0629.',
+      train2_name:'\u0625\u0643\u0633\u0628\u0631\u064a\u0633 \u0648\u0627\u062f\u064a \u0627\u0644\u0646\u064a\u0644',
+      train2_desc:'\u0646\u0648\u0627\u0641\u0630 \u0628\u0627\u0646\u0648\u0631\u0627\u0645\u064a\u0629 \u062a\u0639\u0631\u0636 \u0645\u0646\u0627\u0638\u0631 \u0648\u0627\u062f\u064a \u0627\u0644\u0646\u064a\u0644.',
+      train3_name:'\u0627\u0644\u0642\u0637\u0627\u0631 \u0627\u0644\u0644\u064a\u0644\u064a \u0627\u0644\u0623\u0642\u0635\u0631',
+      train3_desc:'\u062e\u062f\u0645\u0629 \u0646\u0648\u0645 \u0641\u0627\u062e\u0631\u0629 \u0628\u0643\u0627\u0628\u064a\u0646\u0627\u062a \u062e\u0627\u0635\u0629.',
+      tag_dining:'\u0639\u0631\u0628\u0629 \u0627\u0644\u0637\u0639\u0627\u0645',
+      tag_power:'\u0645\u0622\u062e\u0630 \u0627\u0644\u0637\u0627\u0642\u0629',
+      tag_panoramic:'\u0646\u0648\u0627\u0641\u0630 \u0628\u0627\u0646\u0648\u0631\u0627\u0645\u064a\u0629',
+      tag_obs:'\u0639\u0631\u0628\u0629 \u0627\u0644\u0645\u0631\u0627\u0642\u0628\u0629',
+      tag_cabin:'\u0643\u0627\u0628\u064a\u0646\u0629 \u062e\u0627\u0635\u0629',
+      tag_bfast:'\u0648\u062c\u0628\u0629 \u0627\u0644\u0625\u0641\u0637\u0627\u0631 \u0634\u0627\u0645\u0644\u0629',
+      tag_ensuite:'\u062d\u0645\u0627\u0645 \u062e\u0627\u0635',
+      step_pax:'\u0627\u0644\u0645\u0633\u0627\u0641\u0631',
+      step_seat:'\u0627\u0644\u0645\u0642\u0639\u062f',
+      step_pay:'\u0627\u0644\u062f\u0641\u0639',
+      step_confirm:'\u0627\u0644\u062a\u0623\u0643\u064a\u062f',
+      per_person:'\u0644\u0644\u0634\u062e\u0635 \u0627\u0644\u0648\u0627\u062d\u062f',
+      pax_details:'\u0628\u064a\u0627\u0646\u0627\u062a \u0627\u0644\u0645\u0633\u0627\u0641\u0631',
+      lbl_fname:'\u0627\u0644\u0627\u0633\u0645 \u0627\u0644\u0623\u0648\u0644',
+      lbl_lname:'\u0627\u0633\u0645 \u0627\u0644\u0639\u0627\u0626\u0644\u0629',
+      lbl_email:'\u0627\u0644\u0628\u0631\u064a\u062f \u0627\u0644\u0625\u0644\u0643\u062a\u0631\u0648\u0646\u064a',
+      lbl_phone:'\u0631\u0642\u0645 \u0627\u0644\u0647\u0627\u062a\u0641',
+      lbl_id:'\u0631\u0642\u0645 \u0627\u0644\u0647\u0648\u064a\u0629 / \u062c\u0648\u0627\u0632 \u0627\u0644\u0633\u0641\u0631',
+      lbl_nat:'\u0627\u0644\u062c\u0646\u0633\u064a\u0629',
+      err_fname:'\u064a\u0631\u062c\u0649 \u0625\u062f\u062e\u0627\u0644 \u0627\u0644\u0627\u0633\u0645 \u0627\u0644\u0623\u0648\u0644',
+      err_lname:'\u064a\u0631\u062c\u0649 \u0625\u062f\u062e\u0627\u0644 \u0627\u0633\u0645 \u0627\u0644\u0639\u0627\u0626\u0644\u0629',
+      err_email:'\u064a\u0631\u062c\u0649 \u0625\u062f\u062e\u0627\u0644 \u0628\u0631\u064a\u062f \u0625\u0644\u0643\u062a\u0631\u0648\u0646\u064a \u0635\u062d\u064a\u062d',
+      err_phone:'\u064a\u0631\u062c\u0649 \u0625\u062f\u062e\u0627\u0644 \u0631\u0642\u0645 \u0627\u0644\u0647\u0627\u062a\u0641',
+      err_id:'\u064a\u0631\u062c\u0649 \u0625\u062f\u062e\u0627\u0644 \u0631\u0642\u0645 \u0627\u0644\u0647\u0648\u064a\u0629',
+      nat_select:'\u0627\u062e\u062a\u0631 \u0627\u0644\u062c\u0646\u0633\u064a\u0629',
+      nat_eg:'\u0645\u0635\u0631\u064a', nat_us:'\u0623\u0645\u0631\u064a\u0643\u064a',
+      nat_uk:'\u0628\u0631\u064a\u0637\u0627\u0646\u064a', nat_fr:'\u0641\u0631\u0646\u0633\u064a',
+      nat_de:'\u0623\u0644\u0645\u0627\u0646\u064a', nat_it:'\u0625\u064a\u0637\u0627\u0644\u064a',
+      nat_sa:'\u0633\u0639\u0648\u062f\u064a', nat_ae:'\u0625\u0645\u0627\u0631\u0627\u062a\u064a',
+      nat_other:'\u0623\u062e\u0631\u0649',
+      choose_seat:'\u0627\u062e\u062a\u0631 \u0645\u0642\u0639\u062f\u0643',
+      seat_avail:'\u0645\u062a\u0627\u062d', seat_sel:'\u0645\u062d\u062f\u062f', seat_taken:'\u0645\u062d\u062c\u0648\u0632',
+      no_seat:'\u0644\u0645 \u064a\u062a\u0645 \u0627\u062e\u062a\u064a\u0627\u0631 \u0645\u0642\u0639\u062f \u2014 \u064a\u0631\u062c\u0649 \u0627\u0644\u0627\u062e\u062a\u064a\u0627\u0631 \u0623\u0639\u0644\u0627\u0647',
+      pay_method:'\u0637\u0631\u064a\u0642\u0629 \u0627\u0644\u062f\u0641\u0639',
+      pm_card:'\u0628\u0637\u0627\u0642\u0629 \u0627\u0626\u062a\u0645\u0627\u0646\u064a\u0629 / \u0645\u062f\u0649',
+      pm_wallet:'\u0645\u062d\u0641\u0638\u0629 \u0625\u0644\u0643\u062a\u0631\u0648\u0646\u064a\u0629 (\u0641\u0648\u062f\u0627\u0641\u0648\u0646/\u0623\u0648\u0631\u0627\u0646\u062c)',
+      lbl_card_name:'\u0627\u0633\u0645 \u062d\u0627\u0645\u0644 \u0627\u0644\u0628\u0637\u0627\u0642\u0629',
+      err_card_name:'\u064a\u0631\u062c\u0649 \u0625\u062f\u062e\u0627\u0644 \u0627\u0633\u0645 \u062d\u0627\u0645\u0644 \u0627\u0644\u0628\u0637\u0627\u0642\u0629',
+      lbl_card_num:'\u0631\u0642\u0645 \u0627\u0644\u0628\u0637\u0627\u0642\u0629',
+      err_card_num:'\u064a\u0631\u062c\u0649 \u0625\u062f\u062e\u0627\u0644 \u0631\u0642\u0645 \u0628\u0637\u0627\u0642\u0629 \u0635\u062d\u064a\u062d \u0645\u0646 16 \u0631\u0642\u0645\u0627\u064b',
+      lbl_expiry:'\u062a\u0627\u0631\u064a\u062e \u0627\u0644\u0627\u0646\u062a\u0647\u0627\u0621',
+      err_expiry:'\u064a\u0631\u062c\u0649 \u0625\u062f\u062e\u0627\u0644 \u062a\u0627\u0631\u064a\u062e \u0627\u0646\u062a\u0647\u0627\u0621 \u0635\u062d\u064a\u062d',
+      lbl_cvv:'\u0631\u0645\u0632 CVV',
+      err_cvv:'\u064a\u0631\u062c\u0649 \u0625\u062f\u062e\u0627\u0644 \u0631\u0645\u0632 CVV',
+      lbl_wallet:'\u0631\u0642\u0645 \u0627\u0644\u0645\u062d\u0641\u0638\u0629 \u0627\u0644\u0625\u0644\u0643\u062a\u0631\u0648\u0646\u064a\u0629',
+      err_wallet:'\u064a\u0631\u062c\u0649 \u0625\u062f\u062e\u0627\u0644 \u0631\u0642\u0645 \u0645\u062d\u0641\u0638\u062a\u0643',
+      wallet_desc:'\u0633\u062a\u062a\u0644\u0642\u0649 \u0631\u0633\u0627\u0644\u0629 SMS \u0644\u062a\u0623\u0643\u064a\u062f \u0627\u0644\u062f\u0641\u0639.',
+      fawry_title:'\u0627\u062f\u0641\u0639 \u0641\u064a \u0623\u064a \u0645\u0646\u0641\u0630 \u0641\u0648\u0631\u064a',
+      fawry_desc:'\u0633\u064a\u062a\u0645 \u0625\u0646\u0634\u0627\u0621 \u0631\u0645\u0632 \u0641\u0648\u0631\u064a \u0641\u0631\u064a\u062f. \u0632\u0631 \u0623\u064a \u0645\u0646\u0641\u0630 \u0641\u0648\u0631\u064a \u062e\u0644\u0627\u0644 24 \u0633\u0627\u0639\u0629.',
+      fawry_code_label:'\u0631\u0645\u0632 \u0641\u0648\u0631\u064a (\u064a\u064f\u0646\u0634\u0623 \u0639\u0646\u062f \u0627\u0644\u062a\u0623\u0643\u064a\u062f)',
+      ssl_note:'\ud83d\udd12 \u062f\u0641\u0639\u0643 \u0645\u0624\u0645\u0651\u0646 \u0628\u062a\u0634\u0641\u064a\u0631 SSL 256 \u0628\u062a',
+      review_title:'\u0645\u0631\u0627\u062c\u0639\u0629 \u062d\u062c\u0632\u0643',
+      terms_pre:'\u26a0\ufe0f \u0628\u0627\u0644\u0645\u062a\u0627\u0628\u0639\u0629\u060c \u062a\u0648\u0627\u0641\u0642 \u0639\u0644\u0649',
+      terms_link1:'\u0627\u0644\u0634\u0631\u0648\u0637 \u0648\u0627\u0644\u0623\u062d\u0643\u0627\u0645',
+      terms_and:'\u0648',
+      terms_link2:'\u0633\u064a\u0627\u0633\u0629 \u0627\u0644\u0625\u0644\u063a\u0627\u0621',
+      terms_post:'\u0627\u0644\u062a\u0630\u0627\u0643\u0631 \u063a\u064a\u0631 \u0642\u0627\u0628\u0644\u0629 \u0644\u0644\u062a\u062d\u0648\u064a\u0644.',
+      btn_back:'\u2192 \u0631\u062c\u0648\u0639',
+      footer_copy:'\u00a9 2026 \u0631\u064a\u0644 \u0625\u064a\u062c\u064a\u0628\u062a. \u062c\u0645\u064a\u0639 \u0627\u0644\u062d\u0642\u0648\u0642 \u0645\u062d\u0641\u0648\u0638\u0629.',
+      footer_desc:'\u0645\u0646\u0635\u0629 \u062d\u062c\u0632 \u062a\u0630\u0627\u0643\u0631 \u0627\u0644\u0642\u0637\u0627\u0631\u0627\u062a \u0627\u0644\u0623\u0648\u0644\u0649 \u0641\u064a \u0645\u0635\u0631.',
+      fh_dest:'\u0627\u0644\u0648\u062c\u0647\u0627\u062a',
+      fh_all_cities:'\u0639\u0631\u0636 \u062c\u0645\u064a\u0639 \u0627\u0644\u0645\u062f\u0646',
+      fh_help:'\u0627\u0644\u0645\u0633\u0627\u0639\u062f\u0629',
+      fh_howto:'\u0643\u064a\u0641\u064a\u0629 \u0627\u0644\u062d\u062c\u0632',
+      fh_manage:'\u0625\u062f\u0627\u0631\u0629 \u0627\u0644\u062d\u062c\u0632',
+      fh_cancel:'\u0633\u064a\u0627\u0633\u0629 \u0627\u0644\u0625\u0644\u063a\u0627\u0621',
+      fh_baggage:'\u0645\u0639\u0644\u0648\u0645\u0627\u062a \u0627\u0644\u0623\u0645\u062a\u0639\u0629',
+      fh_contact:'\u0627\u062a\u0635\u0644 \u0628\u0646\u0627',
+      fh_company:'\u0627\u0644\u0634\u0631\u0643\u0629',
+      fh_about:'\u0639\u0646 \u0631\u064a\u0644 \u0625\u064a\u062c\u064a\u0628\u062a',
+      fh_careers:'\u0648\u0638\u0627\u0626\u0641',
+      fh_press:'\u0627\u0644\u0635\u062d\u0627\u0641\u0629',
+      fh_privacy:'\u0633\u064a\u0627\u0633\u0629 \u0627\u0644\u062e\u0635\u0648\u0635\u064a\u0629',
+      fh_terms:'\u0634\u0631\u0648\u0637 \u0627\u0644\u062e\u062f\u0645\u0629',
+      logo_text:'\u0646\u064a\u0644', logo_egypt:'\u0631\u064a\u0644',
+    }
+  };
+
+  function toggleLang() {
+    currentLang = currentLang === 'en' ? 'ar' : 'en';
+    applyLang();
+  }
+
+  function applyLang() {
+    const t = T[currentLang];
+    const isAr = currentLang === 'ar';
+
+    document.documentElement.dir = isAr ? 'rtl' : 'ltr';
+    document.documentElement.lang = currentLang;
+    document.body.style.fontFamily = isAr ? "'Cairo', sans-serif" : "'DM Sans', sans-serif";
+    document.title = isAr ? '\u0631\u064a\u0644 \u0625\u064a\u062c\u064a\u0628\u062a \u2014 \u0627\u062d\u062c\u0632 \u062a\u0630\u0627\u0643\u0631 \u0627\u0644\u0642\u0637\u0627\u0631\u0627\u062a' : 'NileRail \u2014 Book Train Tickets';
+
+    document.getElementById('lang-label').textContent = t.lang_label;
+
+    // Translate all tagged elements
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      const key = el.getAttribute('data-i18n');
+      if (t[key] !== undefined) el.textContent = t[key];
+    });
+
+    // Logos (innerHTML for <span> child)
+    document.querySelectorAll('.nav-logo, .footer-brand-logo, .splash-logo').forEach(logo => {
+      logo.innerHTML = t.logo_text + '<span>' + t.logo_egypt + '</span>';
+    });
+
+    // Splash elements
+    const enterBtn = document.querySelector('.splash-enter-btn');
+    if (enterBtn) enterBtn.textContent = t.splash_enter;
+    const stag = document.querySelector('.splash-tagline');
+    if (stag) stag.textContent = t.splash_tag;
+
+    // Search button
+    const sb = document.getElementById('search-btn-el');
+    if (sb) sb.textContent = t.search_btn;
+
+    // Select first-option placeholders
+    ['from-station','to-station'].forEach(id => {
+      const sel = document.getElementById(id);
+      if (sel && sel.options[0]) sel.options[0].text = t[id === 'from-station' ? 'from_ph' : 'to_ph'];
+    });
+
+    // Passengers select
+    const paxSel = document.getElementById('passengers');
+    if (paxSel) {
+      ['pax_1a','pax_2a','pax_3a','pax_4a','pax_1a1c','pax_2a2c'].forEach((k,i) => {
+        if (paxSel.options[i]) paxSel.options[i].text = t[k];
+      });
+    }
+
+    // Class select
+    const clsSel = document.getElementById('train-class');
+    if (clsSel) {
+      ['cls_1','cls_2','cls_3','cls_sl','cls_vip'].forEach((k,i) => {
+        if (clsSel.options[i]) clsSel.options[i].text = t[k];
+      });
+    }
+
+    // Nationality select
+    const natSel = document.getElementById('p-nationality');
+    if (natSel) {
+      ['nat_select','nat_eg','nat_us','nat_uk','nat_fr','nat_de','nat_it','nat_sa','nat_ae','nat_other'].forEach((k,i) => {
+        if (natSel.options[i]) natSel.options[i].text = t[k];
+      });
+    }
+
+    // Input placeholders
+    const phMap = {
+      'p-fname': isAr ? '\u0623\u062d\u0645\u062f' : 'Ahmed',
+      'p-lname': isAr ? '\u062d\u0633\u0646' : 'Hassan',
+      'p-idnum': isAr ? '\u0631\u0642\u0645 \u0627\u0644\u0647\u0648\u064a\u0629 \u0623\u0648 \u062c\u0648\u0627\u0632 \u0627\u0644\u0633\u0641\u0631' : 'National ID or Passport',
+      'card-name': isAr ? '\u0643\u0645\u0627 \u064a\u0638\u0647\u0631 \u0639\u0644\u0649 \u0628\u0637\u0627\u0642\u062a\u0643' : 'As it appears on your card',
+    };
+    Object.entries(phMap).forEach(([id, ph]) => {
+      const el = document.getElementById(id);
+      if (el) el.placeholder = ph;
+    });
+
+    // Swap button title
+    const swapBtn = document.querySelector('.swap-btn');
+    if (swapBtn) swapBtn.title = isAr ? '\u062a\u0628\u062f\u064a\u0644 \u0627\u0644\u0645\u062d\u0637\u0627\u062a' : 'Swap stations';
+
+    // Modal buttons if open
+    const nextBtn = document.getElementById('modal-next');
+    if (nextBtn && !nextBtn.disabled) {
+      nextBtn.textContent = (typeof currentStep !== 'undefined' && currentStep === 4)
+        ? (isAr ? '\u2713 \u062a\u0623\u0643\u064a\u062f \u0627\u0644\u062f\u0641\u0639' : '\u2713 Confirm & Pay')
+        : (isAr ? '\u0645\u062a\u0627\u0628\u0639\u0629 \u2192' : 'Continue \u2192');
+    }
+    const backBtn = document.getElementById('modal-back');
+    if (backBtn) backBtn.textContent = t.btn_back;
+
+    // Seat info default text (if not selected)
+    const seatInfo = document.getElementById('seat-info');
+    if (seatInfo && !selectedSeat) seatInfo.textContent = t.no_seat;
+  }
+
+</script>
+</body>
+</html>
